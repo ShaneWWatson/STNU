@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sparse ("packaging with external location") identity package for STNU.
+  It contains no binaries: it gives stnu.exe (tray) and stnu-cli.exe (console
+  tools) a package identity, the userNotificationListener capability, and a
+  startup task ("Start with Windows", off until the user turns it on).
+
+  Template: https://learn.microsoft.com/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps
+  Publisher must equal the Subject of the signing certificate (register-dev.ps1
+  creates a self-signed "CN=STNU Dev" cert for local testing).
+-->
+<Package IgnorableNamespaces="uap uap3 uap5 uap10 rescap"
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities">
+
+  <Identity Name="ShadowHawkX.STNU" Publisher="CN=STNU Dev" Version="0.3.0.0" ProcessorArchitecture="neutral" />
+
+  <Properties>
+    <DisplayName>STNU (Shut the Notifications Up)</DisplayName>
+    <PublisherDisplayName>STNU Dev</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+    <!-- Lets STNU read and remove other apps' toasts while you play. -->
+    <uap3:Capability Name="userNotificationListener" />
+  </Capabilities>
+
+  <Applications>
+    <Application Id="STNU" Executable="stnu.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements AppListEntry="none"
+        DisplayName="STNU"
+        Description="Shut the Notifications Up - holds back notifications while you play"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- "Start with Windows". Off by default; STNU asks on first run and the
+             tray menu toggles it via Windows.ApplicationModel.StartupTask. -->
+        <uap5:Extension Category="windows.startupTask" Executable="stnu.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="STNUStartup" Enabled="false" DisplayName="STNU (Shut the Notifications Up)" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+    <!-- Console tools. Same identity, so `stnu-cli run` can filter too. -->
+    <Application Id="STNUCli" Executable="stnu-cli.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements AppListEntry="none"
+        DisplayName="STNU console tools"
+        Description="STNU console tools for testing"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+</Package>

@@ -1,0 +1,79 @@
+[package]
+name = "stnu"
+version = "0.3.0"
+edition = "2024"
+publish = false
+license = "LicenseRef-Proprietary"
+description = "STNU (Shut the Notifications Up): game-aware notification layer for Windows."
+build = "build.rs"
+
+# Two executables share one library crate (src/lib.rs):
+#   stnu.exe      the tray app (Windows GUI subsystem: no console window)
+#   stnu-cli.exe  console commands for testing (run, detect, probe, ...)
+[lib]
+name = "stnu"
+path = "src/lib.rs"
+
+[[bin]]
+name = "stnu"
+path = "src/main.rs"
+test = false   # thin entry point; tests live in the library
+
+[[bin]]
+name = "stnu-cli"
+path = "src/bin/stnu-cli.rs"
+test = false
+
+[[bin]]
+name = "stnu-setup"
+path = "src/bin/stnu-setup.rs"
+test = false   # installer/uninstaller; logic lives in the library (installer.rs)
+
+# The Phase 0 spike is a separate, throwaway crate.
+[workspace]
+exclude = ["spike"]
+
+# Versions checked on crates.io on 2026-12-21 (latest stable). All licences
+# below permit commercial, closed-source use (MIT and/or Apache-2.0).
+[dependencies]
+anyhow = "1.0.105"                                   # MIT OR Apache-2.0
+thiserror = "2.0.21"                                 # MIT OR Apache-2.0
+serde = { version = "1.0.230", features = ["derive"] } # MIT OR Apache-2.0
+serde_json = "1.0.157"                               # MIT OR Apache-2.0
+toml = "1.2.3"                                       # MIT OR Apache-2.0
+toml_edit = "0.25.22"                               # MIT OR Apache-2.0
+tracing = "0.1.45"                                   # MIT
+tracing-subscriber = { version = "0.3.24", features = ["chrono", "env-filter"] } # MIT
+tracing-appender = "0.2.6"                           # MIT
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }  # MIT OR Apache-2.0
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.101.0"                                  # MIT OR Apache-2.0
+features = [
+    "ApplicationModel",
+    "Data_Xml_Dom",
+    "Foundation",
+    "Foundation_Collections",
+    "Management_Deployment",
+    "UI_Notifications",
+    "UI_Notifications_Management",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

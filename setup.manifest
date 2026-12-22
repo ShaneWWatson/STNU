@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!--
+  Application manifest embedded into stnu-setup.exe (STNU-Setup-<ver>.exe and the
+  installed uninstall.exe) by build.rs.
+
+  Deliberately has NO <msix> element: the setup must run WITHOUT the STNU package
+  identity, because Windows refuses to update or remove a package while a process
+  that carries its identity is running (0x80073D02), and stops that process when
+  the package is removed.
+
+  requestedExecutionLevel asInvoker matters too: without it, Windows' installer
+  detection would ask for admin rights just because the file name contains
+  "setup" or "uninstall". STNU installs per user and needs no admin rights.
+-->
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="0.3.0.0" name="ShadowHawkX.STNU.Setup" type="win32"/>
+
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+    </application>
+  </compatibility>
+
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </windowsSettings>
+  </application>
+</assembly>

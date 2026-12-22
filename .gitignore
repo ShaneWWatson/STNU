@@ -1,0 +1,6 @@
+/spike/target/
+/spike/packaging/out/
+/target/
+*.pfx
+/packaging/out/
+/dist/
