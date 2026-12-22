@@ -65,7 +65,12 @@ impl Policy {
     /// has package identity.
     #[must_use]
     pub fn new(cfg: &Config, own_aumid: Option<&str>) -> Self {
-        let lower = |v: &[String]| v.iter().map(|s| s.trim().to_lowercase()).collect::<Vec<_>>();
+        let lower = |v: &[String]| {
+            v.iter()
+                .map(|s| s.trim().to_lowercase())
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+        };
         Self {
             own_aumid: own_aumid.map(str::to_lowercase),
             vip_apps: lower(&cfg.vip.apps),

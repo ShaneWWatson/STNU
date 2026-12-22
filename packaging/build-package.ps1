@@ -60,7 +60,22 @@ $Setup    = Join-Path $DistRoot "STNU-Setup-$Version.exe"
 $Manifest = Join-Path $PSScriptRoot 'AppxManifest.xml'
 $TargetDir = Join-Path $RepoRoot 'target\dist'
 
-$Publisher = ([xml](Get-Content $Manifest -Raw)).Package.Identity.Publisher
+$appxDoc = [xml](Get-Content $Manifest -Raw)
+$Publisher = $appxDoc.Package.Identity.Publisher
+$ExpectedVersion = "$Version.0"
+if ($appxDoc.Package.Identity.Version -ne $ExpectedVersion) {
+    throw "AppxManifest.xml Identity Version '$($appxDoc.Package.Identity.Version)' does not match Cargo.toml version '$ExpectedVersion'."
+}
+foreach ($m in 'app.manifest', 'cli.manifest', 'setup.manifest') {
+    $mPath = Join-Path $RepoRoot $m
+    $mDoc = [xml](Get-Content $mPath -Raw)
+    if ($mDoc.assembly.assemblyIdentity.version -ne $ExpectedVersion) {
+        throw "$m assemblyIdentity version '$($mDoc.assembly.assemblyIdentity.version)' does not match Cargo.toml version '$ExpectedVersion'."
+    }
+    if ($m -ne 'setup.manifest' -and $mDoc.assembly.msix.publisher -ne $Publisher) {
+        throw "$m msix publisher '$($mDoc.assembly.msix.publisher)' does not match AppxManifest.xml Publisher '$Publisher'."
+    }
+}
 
 # 1. Certificate ----------------------------------------------------------------
 Write-Host '==> Signing certificate' -ForegroundColor Cyan
@@ -68,9 +83,20 @@ $signArgs = @{}
 $devCert = $null
 if ($PfxPath) {
     $pfx = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2
-    $plain = if ($PfxPassword) { [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($PfxPassword)) } else { $null }
-    $pfx.Import((Resolve-Path $PfxPath).Path, $plain, 'DefaultKeySet')
-    $subject = $pfx.Subject
+    $bstr = [IntPtr]::Zero
+    try {
+        $plain = if ($PfxPassword) {
+            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($PfxPassword)
+            [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        } else { $null }
+        $pfx.Import((Resolve-Path $PfxPath).Path, $plain, 'DefaultKeySet')
+        $subject = $pfx.Subject
+    } finally {
+        if ($bstr -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+        }
+        $pfx.Dispose()
+    }
     $signArgs = @{ PfxPath = (Resolve-Path $PfxPath).Path; PfxPassword = $PfxPassword }
 } elseif ($CertThumbprint) {
     $c = Get-ChildItem Cert:\CurrentUser\My | Where-Object Thumbprint -eq $CertThumbprint

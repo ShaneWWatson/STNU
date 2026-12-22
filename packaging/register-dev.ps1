@@ -77,10 +77,13 @@ Invoke-Sign -Path $Msix -Thumbprint $cert.Thumbprint
 
 # 5. Register ---------------------------------------------------------------
 Write-Host '==> Registering sparse package' -ForegroundColor Cyan
-Get-Process stnu -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$ExeDir*" } | ForEach-Object {
-    Write-Host "    stopping running stnu.exe (pid $($_.Id))"
-    $_ | Stop-Process -Force
-}
+$InstalledDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Programs\STNU' } else { $null }
+Get-Process stnu, stnu-cli -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and (($_.Path -like "$ExeDir*") -or ($InstalledDir -and ($_.Path -like "$InstalledDir*"))) } |
+    ForEach-Object {
+        Write-Host "    stopping running $($_.ProcessName).exe (pid $($_.Id))"
+        $_ | Stop-Process -Force
+    }
 Get-AppxPackage -Name $script:PackageName | ForEach-Object {
     Write-Host "    removing old $($_.PackageFullName)"
     Remove-AppxPackage -Package $_.PackageFullName

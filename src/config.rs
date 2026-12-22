@@ -198,6 +198,9 @@ impl Config {
             } else if !seen.insert(o.exe.to_lowercase()) {
                 problems.push(format!("games.override has a duplicate entry for {}", o.exe));
             }
+            if o.allow_apps.iter().any(|s| s.trim().is_empty()) {
+                problems.push(format!("games.override ({}) allow_apps contains an empty entry", o.exe));
+            }
         }
         for (list, name) in [(&self.vip.apps, "vip.apps"), (&self.vip.keywords, "vip.keywords")] {
             if list.iter().any(|s| s.trim().is_empty()) {
@@ -251,17 +254,23 @@ pub fn default_toml() -> String {
 
 /// Writes [`default_toml`] to `path` if no file exists. Returns true if written.
 ///
+/// Uses `create_new(true)` so concurrent calls cannot clobber an existing file.
+///
 /// # Errors
 /// I/O errors creating the folder or file.
 pub fn ensure_exists(path: &Path) -> std::io::Result<bool> {
-    if path.exists() {
-        return Ok(false);
-    }
+    use std::io::Write as _;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(path, default_toml())?;
-    Ok(true)
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(path) {
+        Ok(mut f) => {
+            f.write_all(default_toml().as_bytes())?;
+            Ok(true)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 /// Result of [`ConfigStore::poll`].
@@ -415,6 +424,8 @@ mod tests {
     fn rejects_duplicate_overrides() {
         let text = "[[games.override]]\nexe = \"a.exe\"\nmode = \"hold_all\"\n[[games.override]]\nexe = \"A.EXE\"\nmode = \"allow_all\"\n";
         assert!(matches!(Config::from_toml_str(text), Err(ConfigError::Invalid(_))));
+        let empty_allow = "[[games.override]]\nexe = \"a.exe\"\nmode = \"vip_only\"\nallow_apps = [\"  \"]\n";
+        assert!(matches!(Config::from_toml_str(empty_allow), Err(ConfigError::Invalid(_))));
     }
 
     #[test]

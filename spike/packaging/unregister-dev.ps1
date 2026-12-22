@@ -6,8 +6,9 @@
     Removes the STNU spike's sparse identity package (and optionally its dev cert).
 
 .PARAMETER RemoveCert
-    Also delete the "CN=STNU Dev" certificate from CurrentUser\My and
-    CurrentUser\TrustedPeople.
+    Also delete the "CN=STNU Dev" certificate from CurrentUser\My,
+    CurrentUser\TrustedPeople and LocalMachine\TrustedPeople (the machine store
+    requires one UAC prompt).
 #>
 [CmdletBinding()]
 param(
@@ -46,7 +47,8 @@ if ($RemoveCert) {
     if ($machine.Count -gt 0) {
         Write-Host 'Removing cert from LocalMachine\TrustedPeople (UAC prompt)...' -ForegroundColor Yellow
         $cmd = "Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Subject -eq '$Subject' | Remove-Item"
-        $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd)
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+        $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded)
         if ($p.ExitCode -ne 0) { throw "Elevated certificate removal failed ($($p.ExitCode))." }
         Write-Host "Removed $($machine.Count) cert(s) from LocalMachine\TrustedPeople"
     }

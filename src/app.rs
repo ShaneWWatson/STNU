@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Entry points for both executables.
+//! Entry points for the tray and console executables.
 //!
 //! * [`run_tray_exe`]: `stnu.exe` (tray app, file logging, errors in a message box).
-//!   (Installing is `stnu-setup.exe`'s job, see [`crate::installer`].)
 //! * [`run`]: `stnu-cli.exe` (console commands, console logging).
+//! * The third executable, `stnu-setup.exe`, enters at [`crate::installer::setup_main`].
 //!
 //! Everything runs on one STA thread. The [`Engine`] does the work; this file
 //! only decides how to show it (console lines, or the tray via [`crate::tray`]).
@@ -41,6 +41,25 @@ extern "system" fn on_ctrl(_ctrl_type: u32) -> BOOL {
     TRUE // handled: let the loop exit cleanly
 }
 
+/// RAII guard for the console Ctrl+C handler so it is always unregistered.
+struct CtrlHandler;
+
+impl CtrlHandler {
+    fn install() -> Result<Self> {
+        STOP.store(false, Ordering::SeqCst);
+        // SAFETY: registers a plain extern "system" fn; removed in Drop.
+        unsafe { SetConsoleCtrlHandler(Some(on_ctrl), true) }.context("SetConsoleCtrlHandler")?;
+        Ok(Self)
+    }
+}
+
+impl Drop for CtrlHandler {
+    fn drop(&mut self) {
+        // SAFETY: unregister the handler registered in `install`.
+        let _ = unsafe { SetConsoleCtrlHandler(Some(on_ctrl), false) };
+    }
+}
+
 /// Runs a parsed command.
 ///
 /// # Errors
@@ -55,7 +74,10 @@ pub fn run(cli: &Cli) -> Result<()> {
 
     match cli.command.clone() {
         Command::Help => Ok(()),
-        Command::Tray { open_held } => crate::tray::run(path, open_held, &|| STOP.load(Ordering::SeqCst)),
+        Command::Tray { open_held } => {
+            let _ctrl = CtrlHandler::install()?;
+            crate::tray::run(path, open_held, &|| STOP.load(Ordering::SeqCst))
+        }
         Command::Config { init } => cmd_config(&path, init),
         Command::Roots => {
             cmd_roots(&path);
@@ -159,7 +181,7 @@ fn cmd_config(path: &Path, init: bool) -> Result<()> {
         }
     }
     if !path.exists() {
-        println!("(no file yet: defaults are used. Run `stnu config --init` to create one.)");
+        println!("(no file yet: defaults are used. Run `stnu-cli config --init` to create one.)");
         return Ok(());
     }
     match Config::load(path) {
@@ -324,8 +346,7 @@ fn ensure_access() -> bool {
 }
 
 fn cmd_loop(path: std::path::PathBuf, opts: LoopOptions, filter: Option<bool>) -> Result<()> {
-    // SAFETY: registers a plain extern "system" fn; removed at the end.
-    unsafe { SetConsoleCtrlHandler(Some(on_ctrl), true) }.context("SetConsoleCtrlHandler")?;
+    let _ctrl = CtrlHandler::install()?;
 
     let filtering = filter.is_some() && ensure_access();
     let mut engine = Engine::new(path, EngineOptions { interval: opts.interval, verbose: opts.verbose, filtering, dry_run: filter.unwrap_or(false) });
@@ -349,8 +370,6 @@ fn cmd_loop(path: std::path::PathBuf, opts: LoopOptions, filter: Option<bool>) -
     }
     let evs = engine.shutdown();
     show_console(&engine, evs);
-    // SAFETY: unregister the handler registered above.
-    let _ = unsafe { SetConsoleCtrlHandler(Some(on_ctrl), false) };
 
     let avg_us = if engine.ticks == 0 { 0 } else { engine.tick_cost.as_micros() / u128::from(engine.ticks) };
     println!(

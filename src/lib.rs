@@ -3,9 +3,10 @@
 
 //! STNU (Shut the Notifications Up): a game-aware notification layer for Windows.
 //!
-//! This library holds everything; two small executables use it:
+//! This library holds everything; three small executables use it:
 //! * `stnu.exe` (`src/main.rs`): the tray app, Windows GUI subsystem.
 //! * `stnu-cli.exe` (`src/bin/stnu-cli.rs`): console commands for testing.
+//! * `stnu-setup.exe` (`src/bin/stnu-setup.rs`): installer and uninstaller.
 //!
 //! Module map:
 //! * [`cli`]: argument parsing
@@ -25,7 +26,7 @@
 //! * `engine` (Windows): detector + state machine + filter, stepped by tray or console
 //! * `startup` (Windows): "Start with Windows" via the package's `StartupTask`
 //! * `installer` (Windows): self-install / uninstall of the single-file release
-//! * `app` (Windows): entry points for both executables
+//! * `app` (Windows): entry points for `stnu.exe` and `stnu-cli.exe`
 
 pub mod cli;
 pub mod config;

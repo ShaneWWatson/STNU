@@ -170,6 +170,9 @@ impl FilterSession {
 
         // 1. Event path.
         for id in src.take_added() {
+            if self.suspended {
+                break;
+            }
             if !self.seen.insert(id) {
                 continue;
             }
@@ -179,7 +182,11 @@ impl FilterSession {
                     self.handle(src, policy, store, &t, game_exe, game_name, now_ms, &mut out);
                 }
                 Ok(None) => self.ok(),
-                Err(e) => self.error(&e, &mut out),
+                Err(e) => {
+                    // Forget the id so the safety-net poll can retry transient failures.
+                    self.seen.remove(&id);
+                    self.error(&e, &mut out);
+                }
             }
         }
 
@@ -261,11 +268,13 @@ mod tests {
 
     /// In-memory notification center.
     #[derive(Default)]
+    #[allow(clippy::struct_excessive_bools)]
     struct Fake {
         toasts: BTreeMap<u32, Toast>,
         events: Vec<u32>,
         events_on: bool,
         fail_list: bool,
+        fail_get_once: bool,
         fail_remove: bool,
         removed: Vec<u32>,
     }
@@ -295,6 +304,10 @@ mod tests {
             Ok((present, fresh))
         }
         fn get(&mut self, id: u32) -> Result<Option<Toast>> {
+            if self.fail_get_once {
+                self.fail_get_once = false;
+                return Err(anyhow!("transient get failure"));
+            }
             Ok(self.toasts.get(&id).cloned())
         }
         fn remove(&mut self, id: u32) -> Result<()> {
@@ -424,5 +437,45 @@ mod tests {
         let mut r = Rig::new(false);
         r.src.fail_list = true;
         assert!(FilterSession::start(&mut r.src, r.t0, false).is_err());
+    }
+
+    #[test]
+    fn transient_get_error_is_retried_by_safety_net_poll() {
+        let mut r = Rig::new(true);
+        let mut s = FilterSession::start(&mut r.src, r.t0, false).unwrap();
+        r.src.fail_get_once = true;
+        r.src.post(11, "Discord", "hello");
+        let ev = r.step(&mut s, Duration::from_millis(20));
+        assert!(matches!(&ev[0], FilterEvent::ListenerError { .. }));
+        assert_eq!(r.store.len(), 0);
+        // Safety-net poll retries the unseen id and holds it.
+        let ev = r.step(&mut s, POLL_WITH_EVENTS);
+        assert_eq!(ev, vec![FilterEvent::Held { app: "Discord".into() }]);
+        assert_eq!(r.src.removed, vec![11]);
+    }
+
+    #[test]
+    fn event_batch_stops_when_suspended() {
+        struct AlwaysFailGet(Vec<u32>, usize);
+        impl NotificationSource for AlwaysFailGet {
+            fn list_ids(&mut self) -> Result<HashSet<u32>> { Ok(HashSet::new()) }
+            fn list_new(&mut self, _: &HashSet<u32>) -> Result<(HashSet<u32>, Vec<Toast>)> { Ok((HashSet::new(), Vec::new())) }
+            fn get(&mut self, _: u32) -> Result<Option<Toast>> {
+                self.1 += 1;
+                Err(anyhow!("persistent error"))
+            }
+            fn remove(&mut self, _: u32) -> Result<()> { Ok(()) }
+            fn take_added(&mut self) -> Vec<u32> { std::mem::take(&mut self.0) }
+            fn events_supported(&self) -> bool { true }
+        }
+        let mut src = AlwaysFailGet((1..=10).collect(), 0);
+        let mut store = HeldStore::in_memory();
+        let pol = policy();
+        let t0 = Instant::now();
+        let mut s = FilterSession::start(&mut src, t0, false).unwrap();
+        let ev = s.step(&mut src, &pol, &mut store, None, "Doom", t0, 1000);
+        assert!(s.is_suspended());
+        assert_eq!(src.1, MAX_CONSECUTIVE_ERRORS as usize);
+        assert!(ev.contains(&FilterEvent::Suspended));
     }
 }

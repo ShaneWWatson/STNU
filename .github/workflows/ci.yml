@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests
+        run: cargo test
+
+      - name: Run clippy (pedantic)
+        run: cargo clippy --all-targets -- -D warnings -W clippy::pedantic
+
+      - name: Build documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps
+
+      - name: Test and lint spike crate
+        shell: pwsh
+        run: |
+          Push-Location spike
+          try {
+            cargo test
+            cargo clippy --all-targets -- -D warnings -W clippy::pedantic
+          } finally {
+            Pop-Location
+          }

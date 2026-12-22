@@ -13,8 +13,8 @@
     finds link.exe that way.
 
 .EXAMPLE
-    . D:\STNU\dev-env.ps1     # note the leading dot: "dot-source" into this session
-    cd D:\STNU\spike; cargo build --release
+    . .\dev-env.ps1           # note the leading dot: "dot-source" into this session
+    Push-Location spike; cargo build --release; Pop-Location
 #>
 [CmdletBinding()]
 param(

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Shane Watson
 
 //! Toasts posted by STNU itself (spec §8.1): the post-game summary with
-//! [View] [Dismiss], and the optional "repost" of held notifications.
+//! \[View\] \[Dismiss\], and the optional "repost" of held notifications.
 //!
 //! Needs package identity (the toast comes from AUMID `<PFN>!STNU`). Without
 //! identity the tray falls back to a notification-area balloon.
@@ -27,6 +27,7 @@ pub fn xml_escape(s: &str) -> String {
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&apos;"),
             c if c.is_control() && c != '\n' && c != '\t' => {}
+            '\u{FFFE}' | '\u{FFFF}' => {} // XML 1.0 noncharacters
             c => out.push(c),
         }
     }
@@ -53,7 +54,7 @@ pub fn summary_xml(headline: &str, breakdown: &str) -> String {
     x
 }
 
-/// One reposted notification: "Discord: <title>" + body.
+/// One reposted notification: "Discord: `<title>`" + body.
 #[must_use]
 pub fn repost_xml(app: &str, title: &str, body: &str) -> String {
     let head = if title.is_empty() { app.to_owned() } else { format!("{app}: {title}") };
@@ -109,15 +110,37 @@ mod imp {
 
         /// Re-posts held notifications (up to `REPOST_MAX`, then one "and N more").
         ///
+        /// Continues past individual toast failures so remaining notifications are
+        /// still shown; returns `Err` only if nothing could be posted at all.
+        ///
         /// # Errors
-        /// XML or toast API failures.
+        /// If every repost toast failed to display.
         pub fn repost(&mut self, items: &[&HeldNotification]) -> Result<()> {
+            let mut posted_any = false;
+            let mut last_err = None;
             for i in items.iter().take(REPOST_MAX) {
-                self.show(&repost_xml(&i.app_name, &i.title, &i.body))?;
+                match self.show(&repost_xml(&i.app_name, &i.title, &i.body)) {
+                    Ok(()) => posted_any = true,
+                    Err(e) => {
+                        tracing::warn!(app = %i.app_name, error = %e, "could not repost a notification");
+                        last_err = Some(e);
+                    }
+                }
             }
             if items.len() > REPOST_MAX {
                 let more = items.len() - REPOST_MAX;
-                self.show(&summary_xml(&format!("…and {more} more held notification(s)"), "Open the held list to see them all."))?;
+                match self.show(&summary_xml(&format!("…and {more} more held notification(s)"), "Open the held list to see them all.")) {
+                    Ok(()) => posted_any = true,
+                    Err(e) => {
+                        tracing::warn!(error = %e, "could not post overflow summary toast");
+                        last_err = Some(e);
+                    }
+                }
+            }
+            if !posted_any
+                && let Some(e) = last_err
+            {
+                return Err(e);
             }
             Ok(())
         }
@@ -154,6 +177,7 @@ mod tests {
     fn escapes() {
         assert_eq!(xml_escape(r#"Tom & "Jerry" <3 's"#), "Tom &amp; &quot;Jerry&quot; &lt;3 &apos;s");
         assert_eq!(xml_escape("a\u{0}b\u{7}c"), "abc", "control characters dropped (invalid in XML)");
+        assert_eq!(xml_escape("x\u{FFFE}y\u{FFFF}z"), "xyz", "XML 1.0 noncharacters dropped");
     }
 
     #[test]

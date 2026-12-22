@@ -1,6 +1,6 @@
 # STNU explained like you're in high school
 
-*"Shut the Notifications Up". Covers Phase 0, the spike.*
+*"Shut the Notifications Up". A plain-English walkthrough covering Phases 0–4 and v0.3.0.*
 
 ## The big idea
 
@@ -125,7 +125,8 @@ The full numbers are in `NOTES.md`.
 - **`dev-env.ps1`** (repo root): Rust and the Microsoft C++ tools are installed on
   drive D:, where Rust can't find the linker on its own. Running
   `. D:\STNU\dev-env.ps1` (with the leading dot) tells this PowerShell window
-  where everything is before you build.
+  where everything is before you build (pass `-VcVars` / `-RustRoot` if yours
+  live elsewhere).
 - **`build.rs`**: runs *before* compiling. It tells the Microsoft linker
   (the tool that glues compiled code into an `.exe`) to staple the identity
   note (`stnu-spike.exe.manifest`) inside the exe.
@@ -183,8 +184,9 @@ inside STNU (a GPLv3 program) as long as their license notices are kept.
 # Phase 1: How STNU figures out "you're gaming"
 
 Phase 0 proved we *can* delete notifications. Phase 1 answers the other half:
-**when should we?** This is the program in `D:\STNU\src` (`stnu.exe`). For now it
-only *prints* its decisions. It doesn't touch notifications yet.
+**when should we?** This is the main crate in `src/` (originally `stnu.exe`; now
+built as `stnu.exe`, `stnu-cli.exe`, and `stnu-setup.exe`). In Phase 1 it only
+*printed* its decisions without touching notifications.
 
 ## The clues (we call them "signals")
 
@@ -248,7 +250,7 @@ passed in a microsecond. `state.rs` has 11 of those time-travel tests.
 
 ## Settings file
 
-`%APPDATA%\STNU\config.toml` (`stnu config --init` creates it). TOML is a
+`%APPDATA%\STNU\config.toml` (`stnu-cli config --init` creates it). TOML is a
 simple settings format: `grace_seconds = 15`. STNU:
 - fills in a default for anything you leave out,
 - reports typos (`grace_secs` is an error, not silently ignored),
@@ -296,7 +298,7 @@ New Rust ideas in Phase 1:
 # Phase 2: Holding notifications back while you play
 
 Phase 1 knew *when* you were gaming. Phase 2 does something about it. Run
-`stnu run`, start a game, and STNU quietly catches notifications, keeps a copy,
+`stnu-cli run`, start a game, and STNU quietly catches notifications, keeps a copy,
 and tells you what you missed when you stop.
 
 ## The bouncer analogy
@@ -388,7 +390,7 @@ or "held a notification from Discord".
 
 Now there are two "faces" that drive the same engine:
 
-- the **console** (`stnu run`) prints each event as a line of text;
+- the **console** (`stnu-cli run`) prints each event as a line of text;
 - the **tray app** (`stnu`, no arguments) changes the icon, updates the menu and
   posts toasts.
 
@@ -565,7 +567,7 @@ the crash message into the log first.
 
 `packaging\build-package.ps1` does the whole release in one go:
 
-1. builds both programs in release mode;
+1. builds `stnu.exe` (and then `stnu-setup.exe` with the signed payload embedded);
 2. **signs** them: a digital signature proves who made the file and that nobody
    changed it afterwards;
 3. builds and signs the tiny identity package;

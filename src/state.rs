@@ -53,7 +53,7 @@ pub enum State {
     Idle,
     /// Game in foreground, waiting out the debounce.
     Entering { game: GameId, since: Duration },
-    /// Session active; non-VIP notifications are held (Phase 2).
+    /// Session active; non-VIP notifications are held.
     Gaming { game: GameId, started: Duration },
     /// Session active but the game lost focus; ends when `left + grace` passes.
     Grace { game: GameId, started: Duration, left: Duration },
@@ -62,7 +62,6 @@ pub enum State {
 impl State {
     /// True while notifications should be held (GAMING or GRACE).
     #[must_use]
-    #[allow(dead_code)] // consumed by the Phase 2 filter; tested now
     pub fn is_session(&self) -> bool {
         matches!(self, Self::Gaming { .. } | Self::Grace { .. })
     }
@@ -102,7 +101,7 @@ impl fmt::Display for EndReason {
     }
 }
 
-/// Something that happened on a tick, for logging and (Phase 2) for the filter.
+/// Something that happened on a tick, for logging and the filter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Transition {
     EnterStarted { game: GameId },

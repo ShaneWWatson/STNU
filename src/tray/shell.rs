@@ -7,10 +7,10 @@
 //! Documented APIs only.
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 
 use anyhow::{Context, Result, bail};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
     NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIIF_WARNING, NIM_ADD, NIM_DELETE, NIM_MODIFY,
@@ -20,8 +20,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, EndMenu, GetCursorPos, HICON,
     KillTimer, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MENU_ITEM_FLAGS, PostMessageW, RegisterClassW,
     RegisterWindowMessageW, SetForegroundWindow, SetTimer, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_ENDSESSION, WM_NULL, WM_QUERYENDSESSION, WM_TIMER,
-    WNDCLASSW,
+    UnregisterClassW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_ENDSESSION, WM_NULL,
+    WM_QUERYENDSESSION, WM_TIMER, WNDCLASSW,
 };
 use windows::core::{PCWSTR, w};
 
@@ -51,6 +51,13 @@ pub enum UiCommand {
 static UI_QUEUE: Mutex<Vec<UiCommand>> = Mutex::new(Vec::new());
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
+static BALLOON_OPENS_HELD: AtomicBool = AtomicBool::new(false);
+
+/// True if there is at least one queued UI command waiting to be processed.
+#[must_use]
+pub fn has_pending() -> bool {
+    UI_QUEUE.lock().is_ok_and(|q| !q.is_empty())
+}
 
 /// Queues a command (any thread) and wakes the UI thread.
 pub fn push(cmd: UiCommand) {
@@ -79,7 +86,9 @@ extern "system" fn tray_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             let event = (lparam.0 & 0xFFFF) as u32;
             match event {
                 WM_CONTEXTMENU | NIN_SELECT | NIN_KEYSELECT => push(UiCommand::ShowMenu),
-                NIN_BALLOONUSERCLICK => push(UiCommand::ViewHeld),
+                NIN_BALLOONUSERCLICK if BALLOON_OPENS_HELD.load(Ordering::SeqCst) => {
+                    push(UiCommand::ViewHeld);
+                }
                 _ => {}
             }
             LRESULT(0)
@@ -96,7 +105,14 @@ extern "system" fn tray_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             LRESULT(0)
         }
         WM_QUERYENDSESSION => LRESULT(1),
-        WM_ENDSESSION | WM_CLOSE => {
+        WM_ENDSESSION => {
+            // wParam == 0 means the shutdown/logoff was cancelled by another app.
+            if wparam.0 != 0 {
+                push(UiCommand::Quit);
+            }
+            LRESULT(0)
+        }
+        WM_CLOSE => {
             push(UiCommand::Quit);
             LRESULT(0)
         }
@@ -150,7 +166,7 @@ impl Tray {
         let hwnd = unsafe {
             let hinstance = GetModuleHandleW(None).context("GetModuleHandleW")?;
             let wc = WNDCLASSW { lpfnWndProc: Some(tray_wndproc), hInstance: hinstance.into(), lpszClassName: TRAY_CLASS, ..Default::default() };
-            if RegisterClassW(&raw const wc) == 0 {
+            if RegisterClassW(&raw const wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
                 bail!("RegisterClassW failed");
             }
             TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::SeqCst);
@@ -203,8 +219,9 @@ impl Tray {
     }
 
     /// Shows a balloon (Windows shows it as a notification from the tray app).
-    /// Clicking it sends `UiCommand::ViewHeld`.
-    pub fn balloon(&self, title: &str, text: &str, warning: bool) {
+    /// When `open_held_on_click` is true, clicking the balloon opens the held list.
+    pub fn balloon(&self, title: &str, text: &str, warning: bool, open_held_on_click: bool) {
+        BALLOON_OPENS_HELD.store(open_held_on_click, Ordering::SeqCst);
         let mut nid = self.base();
         nid.uFlags = NIF_INFO;
         copy_wide(&mut nid.szInfoTitle, title);
@@ -259,10 +276,13 @@ impl Drop for Tray {
     fn drop(&mut self) {
         let nid = self.base();
         TRAY_HWND.store(0, Ordering::SeqCst);
-        // SAFETY: removes our icon and destroys our window.
+        // SAFETY: removes our icon, destroys our window, and unregisters its class.
         unsafe {
             let _ = Shell_NotifyIconW(NIM_DELETE, &raw const nid);
             let _ = DestroyWindow(self.hwnd);
+            if let Ok(hinstance) = GetModuleHandleW(None) {
+                let _ = UnregisterClassW(TRAY_CLASS, Some(hinstance.into()));
+            }
         }
     }
 }
@@ -273,12 +293,16 @@ pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// Copies `s` into a fixed buffer, truncating and always NUL-terminating.
+/// Copies `s` into a fixed buffer, truncating without splitting UTF-16
+/// surrogate pairs and always NUL-terminating.
 fn copy_wide<const N: usize>(dst: &mut [u16; N], s: &str) {
     let mut n = 0;
     for (d, c) in dst.iter_mut().zip(s.encode_utf16().take(N - 1)) {
         *d = c;
         n += 1;
+    }
+    if n > 0 && (0xD800..=0xDBFF).contains(&dst[n - 1]) {
+        n -= 1;
     }
     dst[n] = 0;
 }
@@ -295,6 +319,10 @@ mod tests {
         assert_eq!(buf[7], 0);
         copy_wide(&mut buf, "hi");
         assert_eq!(&buf[..3], &[u16::from(b'h'), u16::from(b'i'), 0]);
+        // Must not leave a dangling high surrogate when truncating an emoji.
+        let mut small = [0xFFFFu16; 3];
+        copy_wide(&mut small, "a😀b");
+        assert_eq!(small[..2], [u16::from(b'a'), 0]);
     }
 
     #[test]

@@ -15,10 +15,13 @@
 /// Encodes `width`×`height` straight-alpha RGBA pixels (row-major, top-down).
 ///
 /// # Panics
-/// If `pixels.len() != width * height`.
+/// If `width == 0`, `height == 0`, `width * height` overflows `usize`, or
+/// `pixels.len() != width * height`.
 #[must_use]
 pub fn encode_rgba(width: u32, height: u32, pixels: &[[u8; 4]]) -> Vec<u8> {
-    assert_eq!(pixels.len(), width as usize * height as usize, "pixel count must match the size");
+    assert!(width > 0 && height > 0, "image dimensions must be non-zero");
+    let expected = (width as usize).checked_mul(height as usize).expect("image size overflow");
+    assert_eq!(pixels.len(), expected, "pixel count must match the size");
 
     // Raw scanlines: each row is a filter-type byte (0 = none) then the pixels.
     let mut raw = Vec::with_capacity(pixels.len() * 4 + height as usize);
@@ -126,7 +129,7 @@ mod tests {
             let last = z[pos] & 1 == 1;
             let len = u16::from_le_bytes([z[pos + 1], z[pos + 2]]) as usize;
             let nlen = u16::from_le_bytes([z[pos + 3], z[pos + 4]]);
-            assert_eq!(nlen, !(len as u16));
+            assert_eq!(nlen, !u16::try_from(len).unwrap());
             back.extend_from_slice(&z[pos + 5..pos + 5 + len]);
             pos += 5 + len;
             if last {

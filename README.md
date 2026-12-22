@@ -11,8 +11,8 @@ shows a summary of what you missed when the game ends.
 > produces `dist\STNU-Setup-<version>.exe`: users double-click it and STNU is
 > installed, with its own icon, Start menu and desktop shortcuts and a
 > Settings > Apps entry; no PowerShell needed. See [`NOTES.md`](NOTES.md) for
-> results and decisions. The full design is in the spec (`SPEC.md`, supplied
-> separately).
+> results and decisions. See [`EXPLAINED.md`](EXPLAINED.md) for a plain-English
+> walkthrough of how the codebase works.
 
 ## Installing (users)
 
@@ -42,7 +42,7 @@ STNU/
   cli.manifest     same for stnu-cli.exe (package app "STNUCli")
   setup.manifest   stnu-setup.exe: no identity on purpose, asInvoker
   src/
-    lib.rs         the library both programs use
+    lib.rs         the library all three programs use
     main.rs        stnu.exe: tray app (Windows GUI subsystem)
     bin/stnu-cli.rs  stnu-cli.exe: console tools
     bin/stnu-setup.rs  stnu-setup.exe: installer / uninstaller
@@ -52,7 +52,7 @@ STNU/
     logging.rs     console logging / rotating log files, panic logging
     firstrun.rs    first-run state (welcome shown once)
     startup.rs     Start with Windows (StartupTask)
-    app.rs         entry points for both programs
+    app.rs         entry points for stnu.exe and stnu-cli.exe
     engine.rs      detector + state machine + filter, stepped by tray or console
     pause.rs       "pause filtering for 1 hour"
     config_edit.rs comment-preserving edits for "add/exclude current app"
@@ -94,17 +94,16 @@ STNU/
 ## Prerequisites
 
 - Windows 11 (Windows 10 22H2 should work)
-- Rust stable, MSVC target (`x86_64-pc-windows-msvc`). On this machine it's installed in
-  `D:\Rust` (`RUSTUP_HOME`/`CARGO_HOME` user variables).
-- Visual Studio C++ Build Tools (installed in `D:\VS\BuildTools`)
+- Rust stable (1.100+, edition 2024), MSVC target (`x86_64-pc-windows-msvc`)
+- Visual Studio C++ Build Tools
 - Windows SDK 10.0.26100+ (for `makeappx.exe` and `signtool.exe`)
 
 ## Quick start
 
 ```powershell
-. D:\ClaudeCode\STNU\dev-env.ps1         # load Rust + MSVC (note the leading dot)
-cd D:\ClaudeCode\STNU
-cargo test                               # 90 unit tests
+# Optional, if Rust/MSVC are in custom locations (see dev-env.ps1 parameters):
+# . .\dev-env.ps1
+cargo test
 powershell -ExecutionPolicy Bypass -File .\packaging\register-dev.ps1   # build + identity
 .\target\release\stnu.exe                # the tray app (first run shows a welcome)
 .\target\release\stnu-cli.exe --help     # console tools
@@ -126,11 +125,12 @@ powershell -ExecutionPolicy Bypass -File .\packaging\build-package.ps1
 Don't run the setup on a machine where `register-dev.ps1` registered the
 package: both use the same package name, and setup replaces the dev
 registration (and vice versa).
+
 ## Phase 0 quick start
 
 ```powershell
-. D:\STNU\dev-env.ps1                                         # load Rust + MSVC (note the leading dot)
-cd D:\STNU\spike
+# Optional: . .\dev-env.ps1
+Push-Location spike
 cargo test                                                     # unit tests (no Windows APIs)
 powershell -ExecutionPolicy Bypass -File .\packaging\register-dev.ps1   # build + sign + register
 .\target\release\stnu-spike.exe info
@@ -138,10 +138,20 @@ powershell -ExecutionPolicy Bypass -File .\packaging\register-dev.ps1   # build 
 .\target\release\stnu-spike.exe watch --secs 60
 # in a second window:
 powershell -File .\packaging\send-test-toast.ps1 -Count 5 -IntervalSeconds 4
+Pop-Location
 ```
 
 See [`spike/packaging/README.md`](spike/packaging/README.md) for what registration
 changes on your machine and how to undo it.
+
+## Documentation & Governance
+
+- [EXPLAINED.md](EXPLAINED.md) — plain-English walkthrough of the architecture
+- [NOTES.md](NOTES.md) — engineering log, measurements, and design decisions
+- [SECURITY.md](SECURITY.md) — security reporting, privacy guarantees, and signing notes
+- [CONTRIBUTING.md](CONTRIBUTING.md) — building, testing, and contribution guidelines
+- [CHANGELOG.md](CHANGELOG.md) — release history
+- [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) — dependency licences
 
 ## License
 

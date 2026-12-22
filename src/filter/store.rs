@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 
 /// How long held items are kept.
 pub const MAX_AGE: Duration = Duration::from_hours(24);
+/// Maximum number of held notifications retained (oldest dropped first).
+pub const MAX_ITEMS: usize = 500;
 
 /// One held notification.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,14 +87,50 @@ impl HeldStore {
     }
 
     /// Switches persistence on (`Some`) or off (`None`) without losing items.
+    ///
+    /// Turning persistence off deletes the previous file so notification text
+    /// doesn't linger on disk. Turning it on merges any existing valid file
+    /// with the current in-memory items (chronological order, deduplicated,
+    /// capped at [`MAX_ITEMS`]).
     pub fn set_path(&mut self, path: Option<PathBuf>) {
-        self.path = path;
-        self.save();
+        match (self.path.take(), path) {
+            (Some(old), None) => {
+                let _ = std::fs::remove_file(old);
+            }
+            (None, Some(new_path)) => {
+                if let Ok(text) = std::fs::read_to_string(&new_path)
+                    && let Ok(disk_items) = serde_json::from_str::<Vec<HeldNotification>>(&text)
+                {
+                    let mut merged = disk_items;
+                    for item in self.items.drain(..) {
+                        if !merged.contains(&item) {
+                            merged.push(item);
+                        }
+                    }
+                    merged.sort_by_key(|i| i.held_at_ms);
+                    cap_items(&mut merged);
+                    self.items = merged;
+                }
+                self.path = Some(new_path);
+                self.save();
+            }
+            (old, Some(new_path)) => {
+                if let Some(old_path) = old
+                    && old_path != new_path
+                {
+                    let _ = std::fs::remove_file(old_path);
+                }
+                self.path = Some(new_path);
+                self.save();
+            }
+            (None, None) => {}
+        }
     }
 
-    /// Adds an item (and saves when persistent).
+    /// Adds an item (dropping the oldest if over [`MAX_ITEMS`], and saving when persistent).
     pub fn push(&mut self, item: HeldNotification) {
         self.items.push(item);
+        cap_items(&mut self.items);
         self.save();
     }
 
@@ -139,7 +177,6 @@ impl HeldStore {
     }
 
     /// Deletes everything.
-    #[allow(dead_code)] // "Clear all" in the Phase 3 held-list window
     pub fn clear(&mut self) {
         self.items.clear();
         self.save();
@@ -150,6 +187,13 @@ impl HeldStore {
         if let Err(e) = write_atomic(path, &self.items) {
             tracing::warn!(file = %path.display(), error = %e, "could not save held notifications");
         }
+    }
+}
+
+fn cap_items(items: &mut Vec<HeldNotification>) {
+    if items.len() > MAX_ITEMS {
+        let excess = items.len() - MAX_ITEMS;
+        items.drain(..excess);
     }
 }
 
@@ -224,6 +268,43 @@ mod tests {
         let s = HeldStore::persistent(path.clone());
         assert_eq!(s.len(), 0);
         assert!(path.with_extension("json.bad").exists(), "corrupt file kept aside for inspection");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn caps_items_at_max() {
+        let mut s = HeldStore::in_memory();
+        for i in 0..i64::try_from(MAX_ITEMS + 25).unwrap() {
+            s.push(item("App", i));
+        }
+        assert_eq!(s.len(), MAX_ITEMS);
+        assert_eq!(s.items()[0].held_at_ms, 25);
+        assert_eq!(s.items()[MAX_ITEMS - 1].held_at_ms, i64::try_from(MAX_ITEMS + 24).unwrap());
+    }
+
+    #[test]
+    fn set_path_removes_file_when_disabled_and_merges_when_enabled() {
+        let dir = std::env::temp_dir().join(format!("stnu-held-toggle-{}", std::process::id()));
+        let path = dir.join("held.json");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // Save one item on disk, then toggle persistence off -> file removed.
+        let mut s = HeldStore::persistent(path.clone());
+        s.push(item("Disk", 10));
+        assert!(path.exists());
+        s.set_path(None);
+        assert!(!path.exists(), "turning persist_held off deletes held.json");
+        assert_eq!(s.len(), 1, "in-memory items kept");
+
+        // Pre-populate disk file and switch an in-memory store onto it -> merged.
+        write_atomic(&path, &[item("Older", 5), item("Same", 15)]).unwrap();
+        let mut m = HeldStore::in_memory();
+        m.push(item("Same", 15));
+        m.push(item("Newer", 20));
+        m.set_path(Some(path.clone()));
+        let times: Vec<i64> = m.items().iter().map(|i| i.held_at_ms).collect();
+        assert_eq!(times, vec![5, 15, 20]);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

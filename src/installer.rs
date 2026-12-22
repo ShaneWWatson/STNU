@@ -32,6 +32,7 @@
 //! `stnu-setup.exe` only explains that.
 
 use std::ffi::c_void;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
@@ -39,7 +40,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, anyhow, bail};
 use windows::Foundation::{AsyncStatus, Uri};
 use windows::Management::Deployment::{AddPackageOptions, DeploymentProgress, DeploymentResult, PackageManager};
-use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, HANDLE, LPARAM, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, HANDLE, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::Security::Cryptography::{
     CERT_FIND_EXISTING, CERT_OPEN_STORE_FLAGS, CERT_QUERY_ENCODING_TYPE, CERT_STORE_ADD_REPLACE_EXISTING, CERT_STORE_PROV_SYSTEM_W,
     CERT_STORE_READONLY_FLAG, CERT_SYSTEM_STORE_LOCAL_MACHINE, CertAddEncodedCertificateToStore, CertCloseStore, CertCreateCertificateContext,
@@ -50,10 +51,10 @@ use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteTreeW,
     RegOpenKeyExW, RegSetValueExW,
 };
-use windows::Win32::System::Threading::{GetExitCodeProcess, INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+use windows::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::Shell::{
-    FOLDERID_Desktop, FOLDERID_Programs, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, SHGetKnownFolderPath, ShellExecuteExW,
-    ShellLink,
+    FOLDERID_Desktop, FOLDERID_Programs, FOLDERID_System, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, SHGetKnownFolderPath,
+    ShellExecuteExW, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetWindowThreadProcessId, IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
@@ -169,7 +170,7 @@ pub fn file_uri(path: &Path) -> String {
         if b.is_ascii_alphanumeric() || b"-._~/:".contains(&b) {
             out.push(char::from(b));
         } else {
-            out.push_str(&format!("%{b:02X}"));
+            let _ = write!(out, "%{b:02X}");
         }
     }
     out
@@ -223,10 +224,16 @@ fn stop_running_tray() {
         let process = OpenProcess(PROCESS_SYNCHRONIZE, false, pid).ok();
         let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
         if let Some(h) = process {
-            let _ = WaitForSingleObject(h, 10_000);
+            let waited = WaitForSingleObject(h, 10_000);
             let _ = CloseHandle(h);
+            if waited == WAIT_OBJECT_0 {
+                tracing::info!(pid, "stopped the running STNU tray");
+            } else {
+                tracing::warn!(pid, "timed out waiting for STNU tray to exit");
+            }
+        } else {
+            tracing::info!(pid, "requested running STNU tray to stop");
         }
-        tracing::info!(pid, "stopped the running STNU tray");
     }
 }
 
@@ -234,12 +241,12 @@ fn create_shortcut(lnk: &Path, target: &Path) -> Result<()> {
     let (t, dir, l) = (wide(&target.to_string_lossy()), wide(&target.parent().unwrap_or(target).to_string_lossy()), wide(&lnk.to_string_lossy()));
     // SAFETY: COM is initialised (STA) by the caller; all strings are NUL-terminated.
     unsafe {
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).context("creating a ShellLink")?;
-        link.SetPath(PCWSTR(t.as_ptr()))?;
-        link.SetWorkingDirectory(PCWSTR(dir.as_ptr()))?;
-        link.SetIconLocation(PCWSTR(t.as_ptr()), 0)?;
-        link.SetDescription(w!("Holds back notifications while you play"))?;
-        link.cast::<IPersistFile>()?.Save(PCWSTR(l.as_ptr()), true).with_context(|| format!("saving {}", lnk.display()))?;
+        let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).context("creating a ShellLink")?;
+        shell_link.SetPath(PCWSTR(t.as_ptr()))?;
+        shell_link.SetWorkingDirectory(PCWSTR(dir.as_ptr()))?;
+        shell_link.SetIconLocation(PCWSTR(t.as_ptr()), 0)?;
+        shell_link.SetDescription(w!("Holds back notifications while you play"))?;
+        shell_link.cast::<IPersistFile>()?.Save(PCWSTR(l.as_ptr()), true).with_context(|| format!("saving {}", lnk.display()))?;
     }
     Ok(())
 }
@@ -350,7 +357,7 @@ fn cert_is_trusted(der: &[u8]) -> bool {
     }
 }
 
-/// `stnu.exe --trust-cert` (run elevated by [`elevate_trust`]): adds the
+/// `stnu-setup.exe --trust-cert` (run elevated by [`elevate_trust`]): adds the
 /// certificate built into this exe, and nothing else, to
 /// `LocalMachine\TrustedPeople`.
 fn trust_cert_main() -> ExitCode {
@@ -389,7 +396,12 @@ fn elevate_trust() -> Result<()> {
             return Err(e).context("starting the elevated helper");
         }
         let h: HANDLE = info.hProcess;
-        let _ = WaitForSingleObject(h, INFINITE);
+        if h.is_invalid() {
+            bail!("ShellExecuteExW did not return a process handle for the elevated helper");
+        }
+        while WaitForSingleObject(h, 50) == WAIT_TIMEOUT {
+            apartment::pump_for(Duration::from_millis(20));
+        }
         let mut code = 1u32;
         let _ = GetExitCodeProcess(h, &raw mut code);
         let _ = CloseHandle(h);
@@ -412,8 +424,8 @@ fn finish(op: &DeployOp, what: &str) -> Result<()> {
     if status == AsyncStatus::Completed {
         return Ok(());
     }
-    let code = op.ErrorCode().map(|h| h.0).unwrap_or_default();
-    let text = op.GetResults().and_then(|r| r.ErrorText()).map(|t| t.to_string_lossy()).unwrap_or_default();
+    let code = op.ErrorCode().map_or_default(|h| h.0);
+    let text = op.GetResults().and_then(|r| r.ErrorText()).map_or_default(|t| t.to_string_lossy());
     Err(anyhow!("{what} failed (0x{code:08X}). {text}"))
 }
 
@@ -496,7 +508,7 @@ fn install() -> Result<bool> {
         && !cert_is_trusted(der)
     {
         let explain = "Windows only gives STNU its notification permission if it trusts the certificate STNU is signed with.\n\n\
-            This copy is signed with STNU's own self-signed certificate (\"CN=STNU Dev\"), so Windows will now ask for administrator \
+            This copy is signed with STNU's self-signed signing certificate, so Windows will now ask for administrator \
             permission once, to add it to this PC's Trusted People list.\n\nContinue?";
         if !message(explain, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) {
             return Ok(false);
@@ -557,13 +569,23 @@ fn same_file(a: &Path, b: &Path) -> bool {
 /// runs that copy, which deletes itself a few seconds after it exits.
 fn uninstall_main() -> ExitCode {
     let Ok(me) = std::env::current_exe() else { return ExitCode::FAILURE };
-    let from_temp = me.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with(UNINSTALLER_PREFIX));
+    let temp_dir = std::env::temp_dir();
+    let from_temp = is_inside(&temp_dir, &me)
+        && me.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with(UNINSTALLER_PREFIX));
     if is_installed_copy() {
-        let tmp = std::env::temp_dir().join(format!("{UNINSTALLER_PREFIX}{}.exe", std::process::id()));
-        let started = std::fs::copy(&me, &tmp).is_ok() && std::process::Command::new(&tmp).arg("--uninstall").current_dir(std::env::temp_dir()).spawn().is_ok();
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        let tmp = temp_dir.join(format!("{UNINSTALLER_PREFIX}{}-{nanos}.exe", std::process::id()));
+        let copied = (|| -> std::io::Result<()> {
+            let mut src = std::fs::File::open(&me)?;
+            let mut dst = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+            std::io::copy(&mut src, &mut dst)?;
+            Ok(())
+        })();
+        let started = copied.is_ok() && std::process::Command::new(&tmp).arg("--uninstall").current_dir(&temp_dir).spawn().is_ok();
         if started {
             return ExitCode::SUCCESS;
         }
+        let _ = std::fs::remove_file(&tmp);
         message("Could not start the STNU uninstaller from the temporary folder.", MB_OK | MB_ICONERROR);
         return ExitCode::FAILURE;
     }
@@ -600,9 +622,11 @@ fn uninstall() -> Result<bool> {
     };
 
     stop_running_tray();
+    // Remove the identity package first so that if it fails (e.g. a process
+    // still holds its identity), shortcuts, uninstall.exe, and the Settings >
+    // Apps entry stay intact and the user can retry cleanly.
+    PackageManager::new().map_err(anyhow::Error::from).and_then(|pm| remove_packages(&pm))?;
     let mut problems = Vec::new();
-    // The package goes last: should anything still hold its identity, removing
-    // it is the step most likely to be refused, and everything else is done by then.
     for lnk in shortcut_paths() {
         let _ = std::fs::remove_file(lnk);
     }
@@ -622,16 +646,13 @@ fn uninstall() -> Result<bool> {
             }
         }
     }
-    if let Err(e) = PackageManager::new().map_err(anyhow::Error::from).and_then(|pm| remove_packages(&pm)) {
-        problems.push(format!("{e:#}"));
-    }
     if !problems.is_empty() {
         bail!("{}", problems.join("\n"));
     }
     let mut done = String::from("STNU was removed.");
     if TRUST_CERT.is_some() {
         done.push_str(
-            "\n\nIts certificate (\"CN=STNU Dev\") is still in this PC's Trusted People list. To remove it too, open \"Manage computer certificates\" (certlm.msc) > Trusted People > Certificates.",
+            "\n\nSTNU's self-signed signing certificate is still in this PC's Trusted People list. To remove it too, open \"Manage computer certificates\" (certlm.msc) > Trusted People > Certificates.",
         );
     }
     message(&done, MB_OK | MB_ICONINFORMATION);
@@ -639,12 +660,25 @@ fn uninstall() -> Result<bool> {
 }
 
 /// Deletes the temporary uninstaller after this process exits, using a hidden
-/// `cmd.exe` that waits two seconds first.
+/// `cmd.exe` rooted in `System32` and passing paths via environment variables.
 fn delete_self_later(me: &Path) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let cmd = format!("/d /c ping -n 3 127.0.0.1 >nul & del /f /q \"{}\"", me.display());
-    let _ = std::process::Command::new("cmd.exe").raw_arg(cmd).creation_flags(CREATE_NO_WINDOW).current_dir(std::env::temp_dir()).spawn();
+    let Some(system32) = known_folder(&FOLDERID_System)
+        .ok()
+        .or_else(|| std::env::var_os("SystemRoot").map(|r| PathBuf::from(r).join("System32")))
+    else {
+        return;
+    };
+    let cmd_exe = system32.join("cmd.exe");
+    let ping_exe = system32.join("ping.exe");
+    let _ = std::process::Command::new(&cmd_exe)
+        .current_dir(&system32)
+        .env("STNU_PING", &ping_exe)
+        .env("STNU_DEL_TARGET", me)
+        .raw_arg("/d /c \"%STNU_PING%\" -n 3 127.0.0.1 >nul & del /f /q \"%STNU_DEL_TARGET%\"")
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
 }
 
 #[cfg(test)]

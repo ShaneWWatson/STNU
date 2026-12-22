@@ -15,7 +15,7 @@ use windows::Foundation::{AsyncStatus, IAsyncOperation};
 use windows::Win32::System::WinRT::{RO_INIT_SINGLETHREADED, RoInitialize, RoUninitialize};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT,
-    TranslateMessage,
+    TranslateMessage, WM_QUIT,
 };
 use windows::core::RuntimeType;
 
@@ -41,32 +41,51 @@ impl Drop for Sta {
     }
 }
 
-fn drain_messages() {
+/// Dispatches all pending messages; returns `true` if `WM_QUIT` was received.
+fn drain_messages() -> bool {
+    let mut quit = false;
     let mut msg = MSG::default();
     // SAFETY: standard message loop on the calling thread.
     unsafe {
         while PeekMessageW(&raw mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            if msg.message == WM_QUIT {
+                quit = true;
+                continue;
+            }
             let _ = TranslateMessage(&raw const msg);
             DispatchMessageW(&raw const msg);
         }
     }
+    quit
 }
 
-/// Pumps messages for `duration`, waking early when a message arrives.
-pub fn pump_for(duration: Duration) {
+/// Pumps messages for up to `duration`, returning early when `wake()` returns
+/// `true` or when `WM_QUIT` is received. Returns `true` on `WM_QUIT`.
+pub fn pump_until(duration: Duration, wake: impl Fn() -> bool) -> bool {
     let deadline = Instant::now() + duration;
     loop {
-        drain_messages();
+        if drain_messages() {
+            return true;
+        }
+        if wake() {
+            return false;
+        }
         let now = Instant::now();
         if now >= deadline {
-            break;
+            return false;
         }
-        let remaining = u32::try_from((deadline - now).as_millis()).unwrap_or(u32::MAX).max(1);
+        // Clamp below u32::MAX so MsgWaitForMultipleObjectsEx never sees INFINITE.
+        let remaining = u32::try_from((deadline - now).as_millis()).unwrap_or(u32::MAX - 1).clamp(1, u32::MAX - 1);
         // SAFETY: no handles; waits for input or timeout.
         unsafe {
             let _ = MsgWaitForMultipleObjectsEx(None, remaining, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         }
     }
+}
+
+/// Pumps messages for `duration` (keeps callbacks and UI events flowing).
+pub fn pump_for(duration: Duration) {
+    let _ = pump_until(duration, || false);
 }
 
 /// Pumps messages until `status()` stops reporting `Started`, and returns the

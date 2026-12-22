@@ -70,9 +70,14 @@ function Write-PlaceholderPng([string]$Path, [int]$Size) {
             $g.Clear([System.Drawing.Color]::FromArgb(255, 40, 44, 52))
             $font = New-Object System.Drawing.Font 'Segoe UI', ([float]([math]::Max(6, $Size / 5))), ([System.Drawing.FontStyle]::Bold)
             $fmt = New-Object System.Drawing.StringFormat
-            $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
-            $rect = New-Object System.Drawing.RectangleF 0, 0, $Size, $Size
-            $g.DrawString('STNU', $font, [System.Drawing.Brushes]::White, $rect, $fmt)
+            try {
+                $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
+                $rect = New-Object System.Drawing.RectangleF 0, 0, $Size, $Size
+                $g.DrawString('STNU', $font, [System.Drawing.Brushes]::White, $rect, $fmt)
+            } finally {
+                $fmt.Dispose()
+                $font.Dispose()
+            }
         } finally { $g.Dispose() }
         $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     } finally { $bmp.Dispose() }
@@ -125,9 +130,10 @@ if (-not (Get-ChildItem Cert:\CurrentUser\TrustedPeople | Where-Object Thumbprin
 if (-not (Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Thumbprint -eq $cert.Thumbprint)) {
     Write-Host '    trusting public cert in LocalMachine\TrustedPeople (UAC prompt)...' -ForegroundColor Yellow
     $escaped = $CerPath.Replace("'", "''")
+    $cmd = "Import-Certificate -FilePath '$escaped' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null"
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
     $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @(
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-        "Import-Certificate -FilePath '$escaped' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null")
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded)
     if ($p.ExitCode -ne 0) { throw "Elevated certificate import failed ($($p.ExitCode))." }
 }
 

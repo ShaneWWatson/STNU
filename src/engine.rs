@@ -254,6 +254,19 @@ impl Engine {
         self.maybe_start_filter()
     }
 
+    /// Enables or disables filtering dynamically (e.g. when notification access
+    /// is granted in Windows Settings while STNU is already running).
+    pub fn set_filtering(&mut self, enabled: bool) -> Vec<EngineEvent> {
+        self.opts.filtering = enabled;
+        if enabled {
+            self.maybe_start_filter()
+        } else if self.stop_filter() {
+            vec![EngineEvent::FilterStopped { why: "disabled" }]
+        } else {
+            Vec::new()
+        }
+    }
+
     /// Ends any session (shutdown). Returns the final events, including a summary.
     pub fn shutdown(&mut self) -> Vec<EngineEvent> {
         let mut out = Vec::new();

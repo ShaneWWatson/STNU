@@ -105,6 +105,10 @@ where
 
     let command = match cmd.as_str() {
         "help" => Command::Help,
+        "--open-held" => {
+            no_extra(&rest, "--open-held")?;
+            Command::Tray { open_held: true }
+        }
         "tray" => {
             let mut open_held = false;
             for a in &rest {
@@ -214,6 +218,11 @@ mod tests {
     #[test]
     fn defaults() {
         assert_eq!(p(&[]).unwrap().command, Command::Tray { open_held: false });
+        assert_eq!(p(&["--open-held"]).unwrap().command, Command::Tray { open_held: true });
+        assert_eq!(
+            p(&["--open-held", "--config", r"C:\x\c.toml"]).unwrap(),
+            Cli { command: Command::Tray { open_held: true }, config_path: Some(PathBuf::from(r"C:\x\c.toml")) }
+        );
         assert_eq!(p(&["tray", "--open-held"]).unwrap().command, Command::Tray { open_held: true });
         assert_eq!(p(&["detect"]).unwrap().command, Command::Detect { opts: DEFAULT_OPTS });
         assert_eq!(p(&["run"]).unwrap().command, Command::Run { opts: DEFAULT_OPTS, dry_run: false });
@@ -250,6 +259,7 @@ mod tests {
         assert!(p(&["roots", "--x"]).is_err());
         assert!(p(&["held", "x"]).is_err());
         assert!(p(&["tray", "--x"]).is_err());
+        assert!(p(&["--open-held", "--x"]).is_err());
         assert!(p(&["startup", "--on", "--off"]).is_err());
         assert!(p(&["--config"]).is_err());
     }

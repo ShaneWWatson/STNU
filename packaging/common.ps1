@@ -41,9 +41,14 @@ function Write-PlaceholderPng([string]$Path, [int]$Size) {
             $g.Clear([System.Drawing.Color]::FromArgb(255, 40, 44, 52))
             $font = New-Object System.Drawing.Font 'Segoe UI', ([float]([math]::Max(6, $Size / 5))), ([System.Drawing.FontStyle]::Bold)
             $fmt = New-Object System.Drawing.StringFormat
-            $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
-            $rect = New-Object System.Drawing.RectangleF 0, 0, $Size, $Size
-            $g.DrawString('STNU', $font, [System.Drawing.Brushes]::White, $rect, $fmt)
+            try {
+                $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
+                $rect = New-Object System.Drawing.RectangleF 0, 0, $Size, $Size
+                $g.DrawString('STNU', $font, [System.Drawing.Brushes]::White, $rect, $fmt)
+            } finally {
+                $fmt.Dispose()
+                $font.Dispose()
+            }
         } finally { $g.Dispose() }
         $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     } finally { $bmp.Dispose() }
@@ -85,9 +90,10 @@ function Set-DevCertTrust([string]$CerPath, [string]$Thumbprint) {
     if (-not (Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Thumbprint -eq $Thumbprint)) {
         Write-Host '    trusting public cert in LocalMachine\TrustedPeople (UAC prompt)...' -ForegroundColor Yellow
         $escaped = $CerPath.Replace("'", "''")
+        $cmd = "Import-Certificate -FilePath '$escaped' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null"
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
         $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @(
-            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-            "Import-Certificate -FilePath '$escaped' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null")
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded)
         if ($p.ExitCode -ne 0) { throw "Elevated certificate import failed ($($p.ExitCode))." }
     }
 }
@@ -117,16 +123,24 @@ function Invoke-Sign {
     )
     $signtool = Find-SdkTool 'signtool.exe'
     $signArgs = @('sign', '/fd', 'SHA256')
-    if ($PfxPath) {
-        $signArgs += @('/f', $PfxPath)
-        if ($PfxPassword) {
-            $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($PfxPassword))
-            $signArgs += @('/p', $plain)
+    $bstr = [IntPtr]::Zero
+    try {
+        if ($PfxPath) {
+            $signArgs += @('/f', $PfxPath)
+            if ($PfxPassword) {
+                $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($PfxPassword)
+                $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+                $signArgs += @('/p', $plain)
+            }
+        } else {
+            $signArgs += @('/sha1', $Thumbprint, '/s', 'My')
         }
-    } else {
-        $signArgs += @('/sha1', $Thumbprint, '/s', 'My')
+        if ($TimestampUrl) { $signArgs += @('/tr', $TimestampUrl, '/td', 'SHA256') }
+        & $signtool @signArgs $Path | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "signtool failed on $Path ($LASTEXITCODE)" }
+    } finally {
+        if ($bstr -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+        }
     }
-    if ($TimestampUrl) { $signArgs += @('/tr', $TimestampUrl, '/td', 'SHA256') }
-    & $signtool @signArgs $Path | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "signtool failed on $Path ($LASTEXITCODE)" }
 }

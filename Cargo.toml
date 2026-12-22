@@ -2,14 +2,20 @@
 name = "stnu"
 version = "0.3.0"
 edition = "2024"
+rust-version = "1.100"
 publish = false
 license = "GPL-3.0-only"
 description = "STNU (Shut the Notifications Up): game-aware notification layer for Windows."
+repository = "https://github.com/ShaneWWatson/STNU"
+readme = "README.md"
+keywords = ["windows", "notifications", "gaming", "tray", "winrt"]
+categories = ["os::windows-apis"]
 build = "build.rs"
 
-# Two executables share one library crate (src/lib.rs):
-#   stnu.exe      the tray app (Windows GUI subsystem: no console window)
-#   stnu-cli.exe  console commands for testing (run, detect, probe, ...)
+# Three executables share one library crate (src/lib.rs):
+#   stnu.exe        the tray app (Windows GUI subsystem: no console window)
+#   stnu-cli.exe    console commands for testing (run, detect, probe, ...)
+#   stnu-setup.exe  installer / uninstaller (no package identity)
 [lib]
 name = "stnu"
 path = "src/lib.rs"

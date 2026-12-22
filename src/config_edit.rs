@@ -71,7 +71,8 @@ pub fn add_exe(text: &str, list: GameList, exe: &str) -> Result<String> {
 }
 
 /// File wrapper: creates the default config if missing, edits it, validates the
-/// result, then writes it. The running app picks it up via hot reload.
+/// result, then writes it atomically (temp file + rename). The running app picks
+/// it up via hot reload.
 ///
 /// # Errors
 /// I/O errors, invalid TOML, or a result that fails validation.
@@ -80,7 +81,13 @@ pub fn add_exe_to_file(path: &Path, list: GameList, exe: &str) -> Result<()> {
     let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     let new_text = add_exe(&text, list, exe)?;
     crate::config::Config::from_toml_str(&new_text).context("edited config would be invalid")?;
-    std::fs::write(path, new_text).with_context(|| format!("writing {}", path.display()))
+    let tmp = path.with_extension("toml.tmp");
+    std::fs::write(&tmp, new_text).with_context(|| format!("writing {}", tmp.display()))?;
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e).with_context(|| format!("replacing {}", path.display()));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

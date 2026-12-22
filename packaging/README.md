@@ -22,9 +22,10 @@ The dev cert is shared with the Phase 0 spike and is already trusted on this PC
 `register-dev.ps1` needs no UAC prompt. On a fresh PC it asks once.
 
 ```powershell
-. D:\ClaudeCode\STNU\dev-env.ps1
-powershell -ExecutionPolicy Bypass -File D:\ClaudeCode\STNU\packaging\register-dev.ps1
-D:\ClaudeCode\STNU\target\release\stnu-cli.exe access   # expect: package identity YES, access Allowed
+# Optional, if Rust/MSVC are in custom locations:
+# . .\dev-env.ps1
+powershell -ExecutionPolicy Bypass -File .\packaging\register-dev.ps1
+.\target\release\stnu-cli.exe access   # expect: package identity YES, access Allowed
 ```
 
 ## Release: one setup file
@@ -33,6 +34,10 @@ D:\ClaudeCode\STNU\target\release\stnu-cli.exe access   # expect: package identi
 `stnu-setup.exe` with both (and, for the self-signed dev cert, `STNU.cer`)
 embedded, and signs that as `dist\STNU-Setup-<version>.exe`. The release copy of
 the manifest leaves out the `STNUCli` app, since the setup ships only `stnu.exe`.
+For a production certificate, keep `Identity/@Publisher` and `PublisherDisplayName`
+in `AppxManifest.xml`, `msix/@publisher` in `app.manifest` and `cli.manifest`, and
+`PUBLISHER` in `src/installer.rs` in sync (`build-package.ps1` checks publisher and
+version alignment automatically).
 What the setup does at install time is described in `src/installer.rs`.
 
 Note: on current Windows builds any copy of an exe whose manifest names a

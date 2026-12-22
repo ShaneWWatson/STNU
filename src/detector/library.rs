@@ -227,7 +227,13 @@ fn tokenize(text: &str) -> Result<Vec<Tok>, String> {
     Ok(toks)
 }
 
-fn parse_block(toks: &[Tok], pos: &mut usize, top_level: bool) -> Result<Vec<(String, Vdf)>, String> {
+/// Maximum nesting depth allowed in a VDF file (guards against stack overflow).
+const MAX_VDF_DEPTH: usize = 32;
+
+fn parse_block(toks: &[Tok], pos: &mut usize, top_level: bool, depth: usize) -> Result<Vec<(String, Vdf)>, String> {
+    if depth > MAX_VDF_DEPTH {
+        return Err("VDF nesting too deep".into());
+    }
     let mut items = Vec::new();
     loop {
         match toks.get(*pos) {
@@ -249,7 +255,7 @@ fn parse_block(toks: &[Tok], pos: &mut usize, top_level: bool) -> Result<Vec<(St
                     }
                     Some(Tok::Open) => {
                         *pos += 1;
-                        let block = parse_block(toks, pos, false)?;
+                        let block = parse_block(toks, pos, false, depth + 1)?;
                         items.push((key, Vdf::Block(block)));
                     }
                     _ => return Err(format!("key {key:?} has no value")),
@@ -262,7 +268,7 @@ fn parse_block(toks: &[Tok], pos: &mut usize, top_level: bool) -> Result<Vec<(St
 fn parse_vdf(text: &str) -> Result<Vec<(String, Vdf)>, String> {
     let toks = tokenize(text)?;
     let mut pos = 0;
-    parse_block(&toks, &mut pos, true)
+    parse_block(&toks, &mut pos, true, 0)
 }
 
 /// Extracts library folder paths from `libraryfolders.vdf`.
@@ -424,6 +430,19 @@ mod tests {
         assert!(parse_libraryfolders("\"something_else\" { }").is_err());
         assert!(parse_libraryfolders("\"unterminated").is_err());
         assert_eq!(parse_libraryfolders("").unwrap_err(), "no \"libraryfolders\" block");
+    }
+
+    #[test]
+    fn deeply_nested_vdf_returns_error() {
+        use std::fmt::Write as _;
+        let mut s = String::new();
+        for i in 0..=MAX_VDF_DEPTH + 10 {
+            let _ = write!(s, "\"k{i}\" {{ ");
+        }
+        for _ in 0..=MAX_VDF_DEPTH + 10 {
+            s.push_str("} ");
+        }
+        assert_eq!(parse_libraryfolders(&s).unwrap_err(), "VDF nesting too deep");
     }
 
     #[test]

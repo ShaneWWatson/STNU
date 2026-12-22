@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Shane Watson
 
 //! The tray app (spec §8): notification-area icon + menu, summary toast,
-//! held-list window, pause for 1 hour. Runs the [`Engine`] on the main STA thread.
+//! held-list window, pause for 1 hour. Runs the [`crate::engine::Engine`] on the main STA thread.
 
 pub mod art;
 #[cfg(windows)]
@@ -18,12 +18,13 @@ pub use imp::run;
 #[cfg(windows)]
 mod imp {
     use std::path::{Path, PathBuf};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use anyhow::{Context, Result};
     use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, LPARAM, WPARAM};
+    use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::System::Threading::CreateMutexW;
-    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::Shell::{FOLDERID_System, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellExecuteW};
     use windows::Win32::UI::WindowsAndMessaging::{
         FindWindowW, IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, MessageBoxW, PostMessageW, SW_SHOWNORMAL,
     };
@@ -57,6 +58,8 @@ mod imp {
     const ID_LOGS: u32 = 17;
     const ID_UNINSTALL: u32 = 18;
     const ID_QUIT: u32 = 99;
+    /// How often to re-check notification access while it is denied/unavailable.
+    const ACCESS_RECHECK: Duration = Duration::from_secs(5);
 
     /// Owns the single-instance mutex.
     struct InstanceGuard(HANDLE);
@@ -151,17 +154,37 @@ mod imp {
         r.0 as isize > 32
     }
 
+    fn system32_notepad() -> String {
+        // SAFETY: SHGetKnownFolderPath allocates with CoTaskMemAlloc; freed below.
+        unsafe {
+            if let Ok(p) = SHGetKnownFolderPath(&FOLDERID_System, KF_FLAG_DEFAULT, None) {
+                let s = p.to_string().ok();
+                CoTaskMemFree(Some(p.0.cast()));
+                if let Some(dir) = s {
+                    let candidate = PathBuf::from(dir).join("notepad.exe");
+                    if candidate.is_file() {
+                        return candidate.to_string_lossy().into_owned();
+                    }
+                }
+            }
+        }
+        "notepad.exe".to_owned()
+    }
+
     fn open_config(path: &Path) {
         if let Err(e) = crate::config::ensure_exists(path) {
             tracing::warn!(error = %e, "could not create the config file");
         }
         let p = path.to_string_lossy();
-        if !shell_open(&p) {
-            // No app registered for .toml: fall back to Notepad.
+        let is_toml = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("toml"));
+        if !is_toml || !shell_open(&p) {
+            // Only delegate .toml files to shell associations; otherwise (or if no
+            // app is registered for .toml) open directly in Notepad from System32.
+            let notepad = wide(&system32_notepad());
             let args = wide(&format!("\"{p}\""));
-            // SAFETY: as above.
+            // SAFETY: ShellExecuteW with NUL-terminated strings.
             unsafe {
-                let _ = ShellExecuteW(None, w!("open"), w!("notepad.exe"), PCWSTR(args.as_ptr()), None, SW_SHOWNORMAL);
+                let _ = ShellExecuteW(None, w!("open"), PCWSTR(notepad.as_ptr()), PCWSTR(args.as_ptr()), None, SW_SHOWNORMAL);
             }
         }
     }
@@ -189,16 +212,16 @@ mod imp {
         match startup::state() {
             Startup::OffByUser => {
                 // Windows doesn't let apps undo the user's own choice; send them to the setting.
-                tray.balloon("STNU", "You turned STNU off in Startup apps. Turn it back on there.", false);
+                tray.balloon("STNU", "You turned STNU off in Startup apps. Turn it back on there.", false, false);
                 shell_open("ms-settings:startupapps");
             }
             current => {
                 let want = current != Startup::On;
                 match startup::set(want) {
-                    Ok(Startup::On) => tray.balloon("STNU", "STNU will start when you sign in.", false),
-                    Ok(Startup::OffByUser) => tray.balloon("STNU", "Windows says startup was turned off by you; change it in Settings > Apps > Startup.", true),
-                    Ok(_) => tray.balloon("STNU", "STNU won't start automatically.", false),
-                    Err(e) => tray.balloon("STNU could not change startup", &format!("{e:#}"), true),
+                    Ok(Startup::On) => tray.balloon("STNU", "STNU will start when you sign in.", false, false),
+                    Ok(Startup::OffByUser) => tray.balloon("STNU", "Windows says startup was turned off by you; change it in Settings > Apps > Startup.", true, false),
+                    Ok(_) => tray.balloon("STNU", "STNU won't start automatically.", false, false),
+                    Err(e) => tray.balloon("STNU could not change startup", &format!("{e:#}"), true, false),
                 }
             }
         }
@@ -215,6 +238,7 @@ mod imp {
         filtering_possible: bool,
         shown: (IconKind, String),
         warned: Option<String>,
+        next_access_check: Instant,
     }
 
     impl App {
@@ -254,9 +278,27 @@ mod imp {
             // Tell the user once per distinct problem (click the icon for the fix).
             let w = self.warning();
             if w.is_some() && w != self.warned {
-                self.tray.balloon("STNU needs attention", &format!("{}. Click the tray icon for the fix.", w.clone().unwrap_or_default()), true);
+                self.tray.balloon("STNU needs attention", &format!("{}. Click the tray icon for the fix.", w.clone().unwrap_or_default()), true, false);
             }
             self.warned = w;
+        }
+
+        fn maybe_recheck_access(&mut self) {
+            if self.access_warning.is_none() {
+                return;
+            }
+            let now = Instant::now();
+            if now < self.next_access_check {
+                return;
+            }
+            self.next_access_check = now + ACCESS_RECHECK;
+            if matches!(listener::access_status(), Ok(Access::Allowed)) {
+                self.access_warning = None;
+                self.filtering_possible = true;
+                let evs = self.engine.set_filtering(true);
+                self.on_events(evs);
+                self.tray.balloon("STNU", "Notification access is now on. Filtering is active.", false, false);
+            }
         }
 
         fn refresh_held(&self) {
@@ -341,8 +383,8 @@ mod imp {
                     if let Some(exe) = self.engine.last_app().map(|p| file_name(p).to_owned()) {
                         let (list, done) = if id == ID_ADD_GAME { (GameList::Include, "now counts as a game") } else { (GameList::Exclude, "will never count as a game") };
                         match config_edit::add_exe_to_file(self.engine.config_path(), list, &exe) {
-                            Ok(()) => self.tray.balloon("STNU", &format!("{exe} {done}."), false),
-                            Err(e) => self.tray.balloon("STNU could not change the config", &format!("{e:#}"), true),
+                            Ok(()) => self.tray.balloon("STNU", &format!("{exe} {done}."), false, false),
+                            Err(e) => self.tray.balloon("STNU could not change the config", &format!("{e:#}"), true, false),
                         }
                     }
                 }
@@ -361,12 +403,12 @@ mod imp {
                         .ok_or_else(|| std::io::Error::other("uninstall.exe is missing"))
                         .and_then(|u| std::process::Command::new(u).arg("--uninstall").spawn());
                     if let Err(e) = started {
-                        self.tray.balloon("STNU could not start the uninstaller", &e.to_string(), true);
+                        self.tray.balloon("STNU could not start the uninstaller", &e.to_string(), true, false);
                     }
                 }
                 ID_RESCAN => {
                     self.engine.rescan();
-                    self.tray.balloon("STNU", &format!("Found {} game folder(s).", self.engine.roots().len()), false);
+                    self.tray.balloon("STNU", &format!("Found {} game folder(s).", self.engine.roots().len()), false, false);
                 }
                 _ => {}
             }
@@ -397,7 +439,7 @@ mod imp {
                     let (headline, breakdown) = summary::summary_text(&s.game, s.played, &s.counts);
                     let posted = self.notifier.as_mut().is_some_and(|n| n.summary(&headline, &breakdown).map_err(|e| tracing::warn!(error = %e, "summary toast failed")).is_ok());
                     if !posted {
-                        self.tray.balloon(&headline, &breakdown, false);
+                        self.tray.balloon(&headline, &breakdown, false, true);
                     }
                 }
                 SummaryMode::Repost => {
@@ -405,7 +447,7 @@ mod imp {
                     let posted = self.notifier.as_mut().is_some_and(|n| n.repost(&items).map_err(|e| tracing::warn!(error = %e, "repost failed")).is_ok());
                     if !posted {
                         let (headline, breakdown) = summary::summary_text(&s.game, s.played, &s.counts);
-                        self.tray.balloon(&headline, &breakdown, false);
+                        self.tray.balloon(&headline, &breakdown, false, true);
                     }
                 }
             }
@@ -442,6 +484,7 @@ mod imp {
             filtering_possible,
             shown: (IconKind::Idle, String::new()),
             warned: None,
+            next_access_check: Instant::now() + ACCESS_RECHECK,
         };
         if open_held {
             shell::push(UiCommand::ViewHeld);
@@ -456,10 +499,13 @@ mod imp {
             if stop() {
                 break;
             }
+            app.maybe_recheck_access();
             let evs = app.engine.step();
             app.on_events(evs);
             app.refresh_icon();
-            apartment::pump_for(app.engine.wait_hint());
+            if apartment::pump_until(app.engine.wait_hint(), || shell::has_pending() || stop()) {
+                break 'outer;
+            }
         }
 
         let evs = app.engine.shutdown();

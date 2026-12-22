@@ -2,7 +2,7 @@
 <!--
   Application manifest embedded into stnu-cli.exe by build.rs (same as app.manifest,
   but linked to the package's second application, "STNUCli").
-  The <msix> element links stnu.exe to the sparse identity package in
+  The <msix> element links stnu-cli.exe to the sparse identity package in
   packaging/AppxManifest.xml. publisher / packageName / applicationId MUST match
   Identity/@Publisher, Identity/@Name and Application/@Id there. Without a
   registered package the exe still runs, just without identity.

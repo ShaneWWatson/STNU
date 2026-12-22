@@ -74,13 +74,26 @@ pub trait SystemProbe {
 }
 
 /// Drive letters of fixed/local drives, e.g. `['C', 'D']`.
+///
+/// Filters with `GetDriveTypeW` so disconnected network shares or empty
+/// removable drives are skipped (avoids stalling the UI thread).
 #[cfg(windows)]
 #[must_use]
 pub fn fixed_drive_letters() -> Vec<char> {
-    use windows::Win32::Storage::FileSystem::GetLogicalDrives;
+    use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
+    use windows::core::PCWSTR;
+    const DRIVE_FIXED: u32 = 3;
     // SAFETY: no arguments; returns a bitmask.
     let mask = unsafe { GetLogicalDrives() };
-    (0..26u8).filter(|i| mask & (1 << i) != 0).map(|i| char::from(b'A' + i)).collect()
+    (0..26u8)
+        .filter(|i| mask & (1 << i) != 0)
+        .filter(|i| {
+            let root = [u16::from(b'A' + i), u16::from(b':'), u16::from(b'\\'), 0];
+            // SAFETY: NUL-terminated drive root string.
+            unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) == DRIVE_FIXED }
+        })
+        .map(|i| char::from(b'A' + i))
+        .collect()
 }
 
 /// Checks whether a process is still running.

@@ -6,17 +6,17 @@
 //! main thread's message pump like everything else.
 
 use anyhow::{Context, Result, bail};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CreateFontW, DEFAULT_CHARSET, DeleteObject, FONT_CLIP_PRECISION, FONT_OUTPUT_PRECISION, FONT_QUALITY, FW_NORMAL, HFONT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY,
-    GetClientRect, HMENU, IsWindow, MoveWindow, RegisterClassW, SW_SHOW, SendMessageW, SetForegroundWindow, SetWindowTextW,
-    ShowWindow, SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_SETFONT, WM_SIZE, WNDCLASSW,
-    WS_BORDER, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    BN_CLICKED, BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, ES_AUTOVSCROLL, ES_MULTILINE,
+    ES_READONLY, GetClientRect, HMENU, IsWindow, MoveWindow, RegisterClassW, SW_SHOW, SW_SHOWNORMAL, SendMessageW,
+    SetForegroundWindow, SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND, WM_DESTROY,
+    WM_SETFONT, WM_SIZE, WNDCLASSW, WS_BORDER, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::core::{PCWSTR, w};
 
@@ -34,7 +34,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             layout(hwnd);
             LRESULT(0)
         }
-        WM_COMMAND if (wparam.0 & 0xFFFF) == ID_CLEAR => {
+        WM_COMMAND if (wparam.0 & 0xFFFF) == ID_CLEAR && (wparam.0 >> 16) == BN_CLICKED as usize => {
             push(UiCommand::ClearHeld);
             LRESULT(0)
         }
@@ -117,7 +117,7 @@ impl HeldWindow {
                     hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH((windows::Win32::Graphics::Gdi::COLOR_BTNFACE.0 + 1) as usize as *mut _),
                     ..Default::default()
                 };
-                if RegisterClassW(&raw const wc) == 0 {
+                if RegisterClassW(&raw const wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
                     bail!("RegisterClassW (held list) failed");
                 }
                 self.class_registered = true;
@@ -140,9 +140,28 @@ impl HeldWindow {
             let dpi = i32::try_from(GetDpiForWindow(hwnd)).unwrap_or(96);
             let font = CreateFontW(-(10 * dpi / 72), 0, 0, 0, FW_NORMAL.0.cast_signed(), 0, 0, 0, DEFAULT_CHARSET, FONT_OUTPUT_PRECISION::default(), FONT_CLIP_PRECISION::default(), FONT_QUALITY::default(), 0, w!("Segoe UI"));
             let text_style = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE((ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL) as u32);
-            let edit = CreateWindowExW(WINDOW_EX_STYLE(0), w!("EDIT"), None, text_style, 0, 0, 0, 0, Some(hwnd), Some(HMENU(ID_TEXT as *mut _)), Some(hinstance.into()), None)
-                .context("CreateWindowExW (text)")?;
-            let btn = CreateWindowExW(
+            let edit = match CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("EDIT"),
+                None,
+                text_style,
+                0,
+                0,
+                0,
+                0,
+                Some(hwnd),
+                Some(HMENU(ID_TEXT as *mut _)),
+                Some(hinstance.into()),
+                None,
+            ) {
+                Ok(h) => h,
+                Err(e) => {
+                    let _ = DeleteObject(font.into());
+                    let _ = DestroyWindow(hwnd);
+                    return Err(e).context("CreateWindowExW (text)");
+                }
+            };
+            let btn = match CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 w!("BUTTON"),
                 w!("Clear all"),
@@ -155,8 +174,14 @@ impl HeldWindow {
                 Some(HMENU(ID_CLEAR as *mut _)),
                 Some(hinstance.into()),
                 None,
-            )
-            .context("CreateWindowExW (button)")?;
+            ) {
+                Ok(h) => h,
+                Err(e) => {
+                    let _ = DeleteObject(font.into());
+                    let _ = DestroyWindow(hwnd);
+                    return Err(e).context("CreateWindowExW (button)");
+                }
+            };
             for c in [edit, btn] {
                 SendMessageW(c, WM_SETFONT, Some(WPARAM(font.0 as usize)), Some(LPARAM(1)));
             }
