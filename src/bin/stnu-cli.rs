@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! `stnu-cli.exe`: STNU's console commands (`run`, `detect`, `probe`, `held`,
 //! `access`, `roots`, `config`, `startup`, and `tray` with console logging).
 //! Run `stnu-cli --help` for usage.

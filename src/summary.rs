@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! User-facing text: post-game summary (spec §8.1), tray status line (§8.2)
 //! and the held list (§8.3). Pure, so it is unit-tested.
 

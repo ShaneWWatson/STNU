@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! A tiny PNG encoder: enough to write the package logos the installer needs,
 //! without pulling in an image crate.
 //!

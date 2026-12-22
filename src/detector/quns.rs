@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! `SHQueryUserNotificationState` (spec signals C and E): the documented shell
 //! API that reports whether a full-screen or exclusive Direct3D app is running.
 

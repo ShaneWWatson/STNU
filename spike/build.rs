@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Build script: embeds `packaging/stnu-spike.exe.manifest` into the executable.
 //!
 //! The manifest carries the `<msix>` element that ties the exe to the sparse

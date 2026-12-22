@@ -3,7 +3,7 @@ name = "stnu"
 version = "0.3.0"
 edition = "2024"
 publish = false
-license = "LicenseRef-Proprietary"
+license = "GPL-3.0-only"
 description = "STNU (Shut the Notifications Up): game-aware notification layer for Windows."
 build = "build.rs"
 
@@ -34,7 +34,7 @@ test = false   # installer/uninstaller; logic lives in the library (installer.rs
 exclude = ["spike"]
 
 # Versions checked on crates.io on 2026-12-21 (latest stable). All licences
-# below permit commercial, closed-source use (MIT and/or Apache-2.0).
+# below (MIT and/or Apache-2.0) are compatible with STNU's GPL-3.0-only.
 [dependencies]
 anyhow = "1.0.105"                                   # MIT OR Apache-2.0
 thiserror = "2.0.21"                                 # MIT OR Apache-2.0

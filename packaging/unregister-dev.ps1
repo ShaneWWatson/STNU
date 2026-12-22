@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Shane Watson
+
 <#
 .SYNOPSIS
     Removes the STNU app's sparse identity package (and optionally its dev cert).

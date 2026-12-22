@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Configuration: load, validate and hot-reload `config.toml` (spec §10).
 //!
 //! * Every field has a default, so a partial (or empty) file is valid.

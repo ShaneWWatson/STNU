@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! # STNU Phase 0 spike
 //!
 //! A console tool that answers the spike's open questions:

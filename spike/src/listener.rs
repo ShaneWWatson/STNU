@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Thin wrapper over `Windows.UI.Notifications.Management.UserNotificationListener`.
 //!
 //! Converts `WinRT` objects into the plain [`Toast`] struct so the rest of the

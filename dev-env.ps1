@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Shane Watson
+
 <#
 .SYNOPSIS
     Loads the Rust + MSVC build environment into the current PowerShell session.

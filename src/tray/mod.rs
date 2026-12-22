@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! The tray app (spec §8): notification-area icon + menu, summary toast,
 //! held-list window, pause for 1 hour. Runs the [`Engine`] on the main STA thread.
 

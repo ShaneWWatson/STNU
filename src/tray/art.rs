@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Icon artwork (spec §8.4), drawn in code so there are no image files.
 //! Pure: returns pixels; `icons.rs` turns them into tray HICONs, `build.rs`
 //! (which includes this file) into the exe's icon resource, and the installer

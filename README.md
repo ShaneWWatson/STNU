@@ -34,7 +34,8 @@ STNU/
   README.md        this file
   NOTES.md         running log: decisions, surprises, spec corrections, Phase 0 results
   EXPLAINED.md     plain-English walkthrough of how everything works
-  LICENSE          proprietary licence + third-party notices
+  LICENSE          GNU GPL v3 (the licence STNU is released under)
+  THIRD-PARTY-NOTICES.md  licences of the crates STNU uses
   Cargo.toml       the real app (crate `stnu`)
   build.rs         embeds the manifests and the icon; embeds the setup payload
   app.manifest     identity + DPI manifest for stnu.exe (package app "STNU")
@@ -141,3 +142,15 @@ powershell -File .\packaging\send-test-toast.ps1 -Count 5 -IntervalSeconds 4
 
 See [`spike/packaging/README.md`](spike/packaging/README.md) for what registration
 changes on your machine and how to undo it.
+
+## License
+
+Copyright (C) 2026 Shane Watson.
+
+STNU is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License, version 3, as published by the Free
+Software Foundation (`GPL-3.0-only`). It is distributed in the hope that it
+will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE)
+for the full text, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for
+the licences of the libraries STNU uses.

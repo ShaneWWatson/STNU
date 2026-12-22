@@ -160,8 +160,8 @@ before we remove it.
 | `anyhow` crate | 1.0.105 | Easy error handling: `?` passes errors up, and `.context("...")` adds a human explanation |
 | Windows SDK | 10.0.26100 | Provides `makeappx.exe` (packs the ID card) and `signtool.exe` (applies the seal) |
 
-Both crates use the MIT OR Apache-2.0 licenses, which allow use in a
-commercial, closed-source product as long as their license notices are kept.
+Both crates use the MIT OR Apache-2.0 licenses, which let their code be used
+inside STNU (a GPLv3 program) as long as their license notices are kept.
 
 ### Rust features worth knowing in this code
 
@@ -689,3 +689,38 @@ copy, once it has exited.
 - `include_bytes!` and `cfg(...)` switches: the setup only contains the payload
   when `build-package.ps1` provides one; a normal `cargo build` makes a setup
   that just says "developer build, nothing to install".
+## The license: GPLv3
+
+STNU's code is now released under the **GNU General Public License, version 3**
+(the full legal text is in `LICENSE`). In plain terms:
+
+- **Anyone may use, study, change and share STNU**, for free or for money.
+- **If they share it, they must share the source too**, including their own
+  changes, under the same GPLv3 license. That's called "copyleft": the code
+  stays open no matter how many hands it passes through. You can't take STNU,
+  close it up and sell it as your own secret product.
+- **No warranty**: it's provided "as is".
+
+You (Shane Watson) still own the copyright. The license is permission you give
+everyone else; it doesn't give your ownership away. As the owner you could
+still release a future version under different terms.
+
+We chose `GPL-3.0-only` rather than "GPL-3.0-or-later". "Only" means people
+get exactly the version 3 terms; "or later" would also let them pick any
+future GPL version the Free Software Foundation writes. "Only" keeps that
+choice in your hands.
+
+**How it's marked in the code:**
+
+- `LICENSE` holds the official text, copied unchanged from gnu.org.
+- `Cargo.toml` says `license = "GPL-3.0-only"`. That's an **SPDX identifier**,
+  a standard short name for a license that tools can read automatically.
+- Every `.rs` and `.ps1` file starts with two comment lines: the SPDX
+  identifier and the copyright notice. That way a file copied out of the
+  project on its own still says whose it is and under what terms.
+
+**Can we use the libraries?** A GPL program can only include code whose license
+allows it. Every crate STNU uses is under MIT, Apache-2.0, Unlicense or
+Unicode-3.0. All of these are "permissive" licenses that say "do what you like,
+just keep our notice", so they're fine inside a GPLv3 program.
+`THIRD-PARTY-NOTICES.md` lists them.

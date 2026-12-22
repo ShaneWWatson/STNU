@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Single-threaded apartment (STA) setup and a message-pumping async wait.
 //!
 //! `UserNotificationListener::RequestAccessAsync` must be called from a UI

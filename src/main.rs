@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! `stnu.exe`: the STNU tray app.
 //!
 //! Built for the Windows GUI subsystem, so starting it (from Explorer, the

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! `stnu-setup.exe`: the installer and uninstaller.
 //!
 //! Shipped as `STNU-Setup-<version>.exe` (double-click to install) and copied

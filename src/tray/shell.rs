@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Win32 plumbing for the tray: a hidden window that receives tray-icon
 //! callbacks, the notification-area icon itself (`Shell_NotifyIconW`), the
 //! popup menu, and the UI command queue that window procedures push into.

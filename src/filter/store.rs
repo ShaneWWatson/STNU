@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Held-notification store (spec §7.5).
 //!
 //! * In memory by default. With `persist_held = true` every change is also

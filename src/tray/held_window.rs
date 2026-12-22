@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! The held-list window (spec §8.3): a plain native window with a read-only
 //! text box (newest first) and a "Clear all" button. Modeless; it runs on the
 //! main thread's message pump like everything else.

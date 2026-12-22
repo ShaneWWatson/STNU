@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Notification filtering while a game session is active (spec §7.3).
 //!
 //! [`FilterSession`] is created when a session starts and dropped when it ends,

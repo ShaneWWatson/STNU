@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! The session state machine (spec §6): IDLE → ENTERING → GAMING ⇄ GRACE → IDLE.
 //!
 //! Pure logic: time is passed in as a monotonic [`Duration`] since start, and

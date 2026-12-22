@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Build script (MSVC only):
 //!
 //! 1. Embeds an application manifest into each executable:

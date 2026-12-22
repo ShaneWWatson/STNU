@@ -551,3 +551,19 @@ package name, so use one or the other on a machine.
 3. Settings > Apps > Installed apps: "STNU (Shut the Notifications Up)" is there.
 4. Optional: tray menu → "Uninstall STNU…" (answer No when it asks about
    deleting your settings, to keep them), then install again.
+
+## Licence changed to GPL-3.0-only (2026-12-22)
+
+- Owner's request, so the repo (ShaneWWatson/STNU, private for now) can be
+  made public. Matches the project CLAUDE.md ("The license is GPL3").
+- `LICENSE` is the verbatim text from https://www.gnu.org/licenses/gpl-3.0.txt
+  (35,149 bytes, SHA-256 3972dc97…6986). The crate table moved to
+  `THIRD-PARTY-NOTICES.md`.
+- SPDX id `GPL-3.0-only` in both `Cargo.toml`s, and an SPDX + copyright header
+  at the top of every `.rs` and `.ps1` file.
+- "Only" rather than "or-later": the request said GPLv3; "or-later" would also
+  grant future GPL versions. Easy to widen later; impossible to narrow for
+  copies already released.
+- Dependency check (`cargo metadata`, 96 crates): MIT / Apache-2.0 /
+  Unlicense / Unicode-3.0 only, all GPLv3-compatible. No copyleft or
+  incompatible licences.

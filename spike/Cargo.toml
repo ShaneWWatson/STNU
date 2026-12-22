@@ -3,12 +3,12 @@ name = "stnu-spike"
 version = "0.1.0"
 edition = "2024"
 publish = false
-license = "LicenseRef-Proprietary"
+license = "GPL-3.0-only"
 description = "STNU Phase 0 spike: proves UserNotificationListener access from a sparse-packaged Rust exe."
 build = "build.rs"
 
 # Versions checked on crates.io on 2026-12-21 (latest stable at that time).
-# Both crates are dual-licensed MIT OR Apache-2.0, which allows commercial use.
+# Both crates are dual-licensed MIT OR Apache-2.0, compatible with GPL-3.0-only.
 [dependencies]
 anyhow = "1.0.105"
 

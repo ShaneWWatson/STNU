@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! The engine: detector + state machine + filter + config/library upkeep,
 //! advanced by [`Engine::step`]. Shared by the console `run`/`detect` commands
 //! and the tray app, which only differ in how they show [`EngineEvent`]s.

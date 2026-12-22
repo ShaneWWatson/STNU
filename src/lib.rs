@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! STNU (Shut the Notifications Up): a game-aware notification layer for Windows.
 //!
 //! This library holds everything; two small executables use it:

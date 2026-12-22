@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Pure, Windows-free logic for the spike: argument parsing, time maths, the
 //! "should hush remove this toast?" decision and latency statistics.
 //!

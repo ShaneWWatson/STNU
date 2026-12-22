@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Platform abstraction (spec rule 5: keep Win32/WinRT behind traits).
 //!
 //! The detector and state machine only see the plain types and the

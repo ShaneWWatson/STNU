@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Shane Watson
+
 <#
 .SYNOPSIS
     Builds, signs and registers STNU's sparse identity package for local testing.

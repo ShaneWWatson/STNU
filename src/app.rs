@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Entry points for both executables.
 //!
 //! * [`run_tray_exe`]: `stnu.exe` (tray app, file logging, errors in a message box).

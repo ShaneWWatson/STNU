@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Turns [`art`](super::art) pixels into Win32 `HICON`s.
 
 use std::ffi::c_void;

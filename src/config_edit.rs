@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Edits `config.toml` for the tray's "Add current app to games" and "Exclude
 //! current app" (spec §8.2), keeping the user's comments and layout
 //! (`toml_edit`). Pure text-in/text-out plus a small file wrapper.

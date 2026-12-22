@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Toasts posted by STNU itself (spec §8.1): the post-game summary with
 //! [View] [Dismiss], and the optional "repost" of held notifications.
 //!

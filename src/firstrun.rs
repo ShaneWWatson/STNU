@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! First-run state, kept in `%LOCALAPPDATA%\STNU\state.json`.
 //!
 //! Remembers that the welcome (spec §9 Phase 4: "first-run explanation +

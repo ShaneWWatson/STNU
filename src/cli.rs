@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! Command-line parsing (pure, unit-tested).
 
 use std::path::PathBuf;

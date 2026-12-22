@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Shane Watson
+
 //! `UserNotificationListener` implementation of [`NotificationSource`]
 //! (documented `WinRT` API: `Windows.UI.Notifications.Management`).
 //!

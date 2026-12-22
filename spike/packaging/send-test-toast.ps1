@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Shane Watson
+
 <#
 .SYNOPSIS
     Posts test toasts from Windows PowerShell (a *different* app than STNU), so
