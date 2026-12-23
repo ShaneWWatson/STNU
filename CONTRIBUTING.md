@@ -12,9 +12,11 @@ Thank you for contributing to STNU!
 ## Checks to Run Before Opening a PR
 
 ```powershell
+cargo fmt --check
 cargo test
 cargo clippy --all-targets -- -D warnings -W clippy::pedantic
 $env:RUSTDOCFLAGS = '-D warnings'; cargo doc --no-deps
+.\scripts\check-repo.ps1
 ```
 
 ## Coding Conventions

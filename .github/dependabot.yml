@@ -5,7 +5,28 @@
 
 version: 2
 updates:
-  - package-ecosystem: "rust-toolchain" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  - package-ecosystem: "rust-toolchain"
+    directory: "/"
     schedule:
       interval: "weekly"
+
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      cargo-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns:
+          - "*"

@@ -8,6 +8,8 @@
   - **Fail open:** On listener, config, or OS errors, allow notifications to flow normally rather than suppressing or losing them.
   - **Documented APIs only:** Keep Win32/WinRT calls behind traits (`SystemProbe`, `LibraryEnv`, `NotificationSource`) with concise `// SAFETY:` comments on every `unsafe` block.
 - **Verification before committing:**
+  - `cargo fmt --check`
   - `cargo test`
   - `cargo clippy --all-targets -- -D warnings -W clippy::pedantic`
   - `$env:RUSTDOCFLAGS='-D warnings'; cargo doc --no-deps`
+  - `.\scripts\check-repo.ps1`
