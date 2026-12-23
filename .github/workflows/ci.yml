@@ -26,9 +26,6 @@ jobs:
       - name: Check repo hygiene
         run: pwsh -NoProfile -File scripts/check-repo.ps1
 
-      - name: Check dependency licenses and advisories
-        uses: EmbarkStudios/cargo-deny-action@v2
-
       - name: Run unit tests
         run: cargo test
 
@@ -39,3 +36,11 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps
+
+  deny:
+    name: Check dependency licenses and advisories
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: EmbarkStudios/cargo-deny-action@v2
