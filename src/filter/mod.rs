@@ -8,7 +8,7 @@
 //! [`NotificationSource`] trait; [`listener::WinRtSource`] is the real Windows
 //! implementation and the tests use an in-memory fake.
 //!
-//! Strategy (see NOTES.md for measurements):
+//! Strategy (Phase 0 measurements archived at tag `archive/phase-0-spike`):
 //! * **Event-first:** when `NotificationChanged` works (needs package identity),
 //!   each `Added` event is looked up by id and handled at once (~0.45 s to removal).
 //!   A slow 5 s poll is the safety net.

@@ -16,6 +16,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $RepoRoot) {
     $RepoRoot = Split-Path -Parent $PSScriptRoot
 }
+$RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).ProviderPath
 
 $errors = [System.Collections.Generic.List[string]]::new()
 
@@ -25,8 +26,8 @@ if ($LASTEXITCODE -ne 0) { throw "git ls-files '*.rs' '*.ps1' failed ($LASTEXITC
 foreach ($rel in $sourceFiles) {
     if (-not $rel) { continue }
     $full = Join-Path $RepoRoot $rel
-    if (-not (Test-Path $full)) { continue }
-    $head = @(Get-Content -Path $full -TotalCount 2)
+    if (-not (Test-Path -LiteralPath $full)) { continue }
+    $head = @(Get-Content -LiteralPath $full -TotalCount 2)
     $hasSpdx = $false
     foreach ($line in $head) {
         if ($line -match 'SPDX-License-Identifier:\s*GPL-3\.0-only') {
@@ -41,19 +42,19 @@ foreach ($rel in $sourceFiles) {
 
 # 2. Manifest version and publisher alignment --------------------------------
 $cargoToml = Join-Path $RepoRoot 'Cargo.toml'
-if (-not (Test-Path $cargoToml)) {
+if (-not (Test-Path -LiteralPath $cargoToml)) {
     $errors.Add("Missing Cargo.toml at $cargoToml")
 } else {
-    $verMatch = Select-String -Path $cargoToml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+    $verMatch = Select-String -LiteralPath $cargoToml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
     if (-not $verMatch) {
         $errors.Add('Could not parse package version from Cargo.toml')
     } else {
         $expectedVersion = "$($verMatch.Matches[0].Groups[1].Value).0"
         $appxPath = Join-Path $RepoRoot 'packaging\AppxManifest.xml'
-        if (-not (Test-Path $appxPath)) {
+        if (-not (Test-Path -LiteralPath $appxPath)) {
             $errors.Add('Missing packaging/AppxManifest.xml')
         } else {
-            [xml]$appxDoc = Get-Content -Path $appxPath -Raw
+            [xml]$appxDoc = Get-Content -LiteralPath $appxPath -Raw
             $appxVer = $appxDoc.Package.Identity.Version
             $publisher = $appxDoc.Package.Identity.Publisher
             if ($appxVer -ne $expectedVersion) {
@@ -61,11 +62,11 @@ if (-not (Test-Path $cargoToml)) {
             }
             foreach ($m in 'app.manifest', 'cli.manifest', 'setup.manifest') {
                 $mPath = Join-Path $RepoRoot $m
-                if (-not (Test-Path $mPath)) {
+                if (-not (Test-Path -LiteralPath $mPath)) {
                     $errors.Add("Missing $m")
                     continue
                 }
-                [xml]$mDoc = Get-Content -Path $mPath -Raw
+                [xml]$mDoc = Get-Content -LiteralPath $mPath -Raw
                 $mVer = $mDoc.assembly.assemblyIdentity.version
                 if ($mVer -ne $expectedVersion) {
                     $errors.Add("$m assemblyIdentity version '$mVer' != '$expectedVersion'")
@@ -86,8 +87,9 @@ $binaryExts = @('.png', '.ico', '.exe', '.msix', '.cer')
 $trackedFiles = @(git -C $RepoRoot ls-files)
 if ($LASTEXITCODE -ne 0) { throw "git ls-files failed ($LASTEXITCODE)" }
 
-$dDrivePattern = '(?i)\bD:\\(?:STNU|ClaudeCode|VS\\BuildTools|Rust)\b'
-$usersPattern = '(?i)\bC:\\Users\\(?!(?:A B\\|x\\|Public\\|Default\\|<))'
+$dDrivePattern = '(?i)\bD:[\\/](?:STNU|ClaudeCode|VS[\\/]BuildTools|Rust)(?![A-Za-z0-9])'
+$usersStrictPattern = '(?i)\bC:[\\/]Users[\\/](?!(?:Public[\\/]|Default[\\/]|<))'
+$usersInstallerPattern = '(?i)\bC:[\\/]Users[\\/](?!(?:A B[\\/]|A%20B[\\/]|x[\\/]|Public[\\/]|Default[\\/]|<))'
 
 foreach ($rel in $trackedFiles) {
     if (-not $rel) { continue }
@@ -96,11 +98,12 @@ foreach ($rel in $trackedFiles) {
     $ext = [System.IO.Path]::GetExtension($rel).ToLowerInvariant()
     if ($binaryExts -contains $ext) { continue }
     $full = Join-Path $RepoRoot $rel
-    if (-not (Test-Path $full)) { continue }
+    if (-not (Test-Path -LiteralPath $full)) { continue }
+    $uPattern = if ($normRel -eq 'src/installer.rs') { $usersInstallerPattern } else { $usersStrictPattern }
     $lineNum = 0
     foreach ($line in [System.IO.File]::ReadLines($full)) {
         $lineNum++
-        if ($line -match $dDrivePattern -or $line -match $usersPattern) {
+        if ($line -match $dDrivePattern -or $line -match $uPattern) {
             $errors.Add("Personal-machine path detected at ${normRel}:${lineNum}")
         }
     }

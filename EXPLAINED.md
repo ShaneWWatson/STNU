@@ -29,7 +29,7 @@ Store apps get an ID badge automatically. A plain `.exe` that you build
 yourself doesn't. To give our exe a badge without turning it into a full Store
 app, we use a trick Microsoft supports called a **sparse package**:
 
-1. We write a small **ID card** file (`spike/packaging/AppxManifest.xml`). It says:
+1. We wrote a small **ID card** file (`spike/packaging/AppxManifest.xml`, now archived at tag `archive/phase-0-spike`). It said:
    "My name is `ShadowHawkX.STNU.Spike`, I'm published by `CN=STNU Dev`, and I'd
    like permission to read notifications (`userNotificationListener`)."
 2. We **sign** the ID card with a certificate, which works like a wax seal
