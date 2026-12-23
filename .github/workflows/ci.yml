@@ -5,13 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
 jobs:
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@master
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustc --version --verbose
 
       - uses: Swatinem/rust-cache@v2
 
