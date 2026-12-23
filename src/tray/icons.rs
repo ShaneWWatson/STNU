@@ -10,7 +10,8 @@ use windows::Win32::Foundation::TRUE;
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateBitmap, CreateDIBSection, DIB_RGB_COLORS, DeleteObject, GetDC, ReleaseDC,
 };
-use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, DestroyIcon, GetSystemMetrics, HICON, ICONINFO, SM_CXSMICON};
+use windows::Win32::UI::HiDpi::{GetDpiForSystem, GetSystemMetricsForDpi};
+use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, DestroyIcon, HICON, ICONINFO, SM_CXSMICON};
 
 use super::art::{self, IconKind};
 
@@ -40,8 +41,9 @@ impl IconSet {
     /// # Errors
     /// GDI failures.
     pub fn new() -> Result<Self> {
-        // SAFETY: plain metric query.
-        let size = u32::try_from(unsafe { GetSystemMetrics(SM_CXSMICON) }).unwrap_or(16).max(16);
+        // SAFETY: plain DPI and metric queries.
+        let dpi = unsafe { GetDpiForSystem() }.max(96);
+        let size = u32::try_from(unsafe { GetSystemMetricsForDpi(SM_CXSMICON, dpi) }).unwrap_or(16).max(16);
         Ok(Self {
             idle: OwnedIcon(make_icon(IconKind::Idle, size)?),
             gaming: OwnedIcon(make_icon(IconKind::Gaming, size)?),

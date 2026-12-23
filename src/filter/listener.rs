@@ -25,7 +25,7 @@ use crate::apartment::wait;
 /// Timeout for one `GetNotificationsAsync` call (keeps the detector loop responsive).
 const LIST_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The privacy explanation shown before asking for access (spec §7.1).
+/// The privacy explanation shown before asking for access.
 pub const ACCESS_EXPLANATION: &str = "\
 STNU needs permission to read your notifications.
 This lets it hold back notifications while you play and show you what you missed
@@ -111,7 +111,7 @@ impl WinRtSource {
         let token = match l.NotificationChanged(&handler) {
             Ok(t) => Some(t),
             Err(e) => {
-                // Expected without package identity (Phase 0: 0x80070490).
+                // Expected without package identity (0x80070490).
                 tracing::info!(hresult = format!("{:#010X}", e.code().0), "change events unavailable; polling every 500 ms");
                 None
             }

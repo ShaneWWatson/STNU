@@ -1,26 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! The held-list window (spec §8.3): a plain native window with a read-only
+//! The held-list window: a plain native window with a read-only
 //! text box (newest first) and a "Clear all" button. Modeless; it runs on the
 //! main thread's message pump like everything else.
 
 use anyhow::{Context, Result, bail};
 use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CreateFontW, DEFAULT_CHARSET, DeleteObject, FONT_CLIP_PRECISION, FONT_OUTPUT_PRECISION, FONT_QUALITY, FW_NORMAL, HFONT,
+    COLOR_BTNFACE, CreateFontW, DEFAULT_CHARSET, DeleteObject, FONT_CLIP_PRECISION, FONT_OUTPUT_PRECISION, FONT_QUALITY,
+    FW_NORMAL, HBRUSH, HFONT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     BN_CLICKED, BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, ES_AUTOVSCROLL, ES_MULTILINE,
-    ES_READONLY, GetClientRect, HMENU, IsWindow, MoveWindow, RegisterClassW, SW_SHOW, SW_SHOWNORMAL, SendMessageW,
-    SetForegroundWindow, SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND, WM_DESTROY,
-    WM_SETFONT, WM_SIZE, WNDCLASSW, WS_BORDER, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    ES_READONLY, GetClientRect, GetDlgItem, HMENU, IsWindow, MoveWindow, RegisterClassW, SW_SHOW, SW_SHOWNORMAL,
+    SendMessageW, SetForegroundWindow, SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
+    WM_DESTROY, WM_SETFONT, WM_SIZE, WNDCLASSW, WS_BORDER, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE,
+    WS_VSCROLL,
 };
-use windows::core::{PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR, w};
 
-use super::shell::{UiCommand, push, wide};
+use super::shell::{UiCommand, push};
 
 const CLASS: PCWSTR = w!("ShadowHawkX.STNU.HeldList");
 const ID_TEXT: usize = 1001;
@@ -75,7 +77,6 @@ fn layout(hwnd: HWND) {
 }
 
 fn child(parent: HWND, id: usize) -> Result<HWND> {
-    use windows::Win32::UI::WindowsAndMessaging::GetDlgItem;
     // SAFETY: looks up a child by control id.
     unsafe { GetDlgItem(Some(parent), i32::try_from(id).unwrap_or(0)).context("GetDlgItem") }
 }
@@ -114,7 +115,7 @@ impl HeldWindow {
                     lpfnWndProc: Some(wndproc),
                     hInstance: hinstance.into(),
                     lpszClassName: CLASS,
-                    hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH((windows::Win32::Graphics::Gdi::COLOR_BTNFACE.0 + 1) as usize as *mut _),
+                    hbrBackground: HBRUSH((COLOR_BTNFACE.0 + 1) as usize as *mut _),
                     ..Default::default()
                 };
                 if RegisterClassW(&raw const wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
@@ -212,10 +213,9 @@ impl HeldWindow {
         if let Some(h) = self.hwnd
             && let Ok(edit) = child(h, ID_TEXT)
         {
-            let t = wide(text);
             // SAFETY: sets text on our own child control.
             unsafe {
-                let _ = SetWindowTextW(edit, PCWSTR(t.as_ptr()));
+                let _ = SetWindowTextW(edit, &HSTRING::from(text));
             }
         }
     }

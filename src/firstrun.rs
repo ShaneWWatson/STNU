@@ -3,9 +3,9 @@
 
 //! First-run state, kept in `%LOCALAPPDATA%\STNU\state.json`.
 //!
-//! Remembers that the welcome (spec §9 Phase 4: "first-run explanation +
-//! permission request") was shown, so it appears once. A missing or corrupt
-//! file simply means "first run" again: harmless.
+//! Remembers that the welcome (first-run explanation and permission request)
+//! was shown, so it appears once. A missing or corrupt file simply means
+//! "first run" again: harmless.
 
 use std::path::{Path, PathBuf};
 
@@ -40,12 +40,8 @@ impl AppState {
     /// # Errors
     /// I/O errors.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?)?;
-        std::fs::rename(tmp, path)
+        let bytes = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
+        crate::platform::write_atomic(path, &bytes)
     }
 }
 

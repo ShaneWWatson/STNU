@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! "Pause filtering for 1 hour" (spec §8.2). Pure logic; time is passed in.
+//! "Pause filtering for 1 hour". Pure logic; time is passed in.
 
 use std::time::{Duration, Instant};
 

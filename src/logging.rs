@@ -11,7 +11,7 @@
 //! Level: `info` by default (`debug` with `--verbose`), overridable with the
 //! `STNU_LOG` environment variable (e.g. `STNU_LOG=stnu=debug`).
 //!
-//! Privacy (spec §7.5): nothing in STNU logs notification text at any level;
+//! Privacy: nothing in STNU logs notification text at any level;
 //! only app names, counts, reasons and exe paths.
 
 use std::path::{Path, PathBuf};

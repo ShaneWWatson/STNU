@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! User-facing text: post-game summary (spec §8.1), tray status line (§8.2)
-//! and the held list (§8.3). Pure, so it is unit-tested.
+//! User-facing text: post-game summary, tray status line and the held list.
+//! Pure, so it is unit-tested.
 
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -57,8 +57,7 @@ pub fn status_line(s: &StatusInfo<'_>) -> String {
 }
 
 /// "52m", "1h 0m"; rounds up so a fresh 1-hour pause shows "1h 0m", not "59m".
-#[must_use]
-pub fn format_minutes(d: Duration) -> String {
+fn format_minutes(d: Duration) -> String {
     let mins = d.as_secs().div_ceil(60);
     if mins >= 60 { format!("{}h {}m", mins / 60, mins % 60) } else { format!("{mins}m") }
 }

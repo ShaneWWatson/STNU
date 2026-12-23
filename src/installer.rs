@@ -28,7 +28,7 @@
 //! exe has no `<msix>` element in its manifest (`setup.manifest`), so it never
 //! carries the identity and can manage the package safely.
 //!
-//! A normal `cargo build` has no payload ([`has_payload`] is false): the dev
+//! A normal `cargo build` has no payload (`has_payload()` is false): the dev
 //! `stnu-setup.exe` only explains that.
 
 use std::ffi::c_void;
@@ -46,28 +46,29 @@ use windows::Win32::Security::Cryptography::{
     CERT_STORE_READONLY_FLAG, CERT_SYSTEM_STORE_LOCAL_MACHINE, CertAddEncodedCertificateToStore, CertCloseStore, CertCreateCertificateContext,
     CertFindCertificateInStore, CertFreeCertificateContext, CertOpenStore, HCERTSTORE, X509_ASN_ENCODING,
 };
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistFile};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteTreeW,
     RegOpenKeyExW, RegSetValueExW,
 };
 use windows::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::Shell::{
-    FOLDERID_Desktop, FOLDERID_Programs, FOLDERID_System, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, SHGetKnownFolderPath,
+    FOLDERID_Desktop, FOLDERID_Programs, FOLDERID_System, IShellLinkW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
     ShellExecuteExW, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetWindowThreadProcessId, IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
-    MESSAGEBOX_STYLE, MessageBoxW, PostMessageW, SW_HIDE, WM_CLOSE,
+    FindWindowW, GetWindowThreadProcessId, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
+    MESSAGEBOX_STYLE, PostMessageW, SW_HIDE, WM_CLOSE,
 };
-use windows::core::{GUID, HSTRING, Interface, PCWSTR, w};
+use windows::core::{HSTRING, Interface, PCWSTR, w};
 
 use crate::apartment::{self, Sta};
+use crate::platform::{known_folder, message_box};
 use crate::tray::art::{self, IconKind};
-use crate::tray::shell::{TRAY_CLASS, wide};
+use crate::tray::shell::TRAY_CLASS;
 
 /// The identity package's name (`Identity Name` in `packaging/AppxManifest.xml`).
-pub const PACKAGE_NAME: &str = "ShadowHawkX.STNU";
+const PACKAGE_NAME: &str = "ShadowHawkX.STNU";
 /// Key under `HKCU\...\Uninstall` (the Settings > Apps entry).
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShadowHawkX.STNU";
 const DISPLAY_NAME: &str = "STNU (Shut the Notifications Up)";
@@ -97,19 +98,19 @@ const TRUST_CERT: Option<&[u8]> = None;
 
 /// True for a release build of the setup, which carries what it installs.
 #[must_use]
-pub fn has_payload() -> bool {
+fn has_payload() -> bool {
     STNU_EXE.is_some() && IDENTITY_MSIX.is_some()
 }
 
 /// `%LOCALAPPDATA%\Programs\STNU`: where STNU installs (per user, no admin).
 #[must_use]
-pub fn install_dir() -> Option<PathBuf> {
+fn install_dir() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Programs").join("STNU"))
 }
 
 /// True when this process runs from the install folder.
 #[must_use]
-pub fn is_installed_copy() -> bool {
+fn is_installed_copy() -> bool {
     match (install_dir(), std::env::current_exe()) {
         (Some(dir), Ok(exe)) => is_inside(&dir, &exe),
         _ => false,
@@ -163,7 +164,7 @@ pub fn setup_main(args: impl Iterator<Item = String>) -> ExitCode {
 /// `file:///` URI for an absolute Windows path, percent-encoding everything
 /// except unreserved characters, `/` and the drive colon (RFC 8089 / 3986).
 #[must_use]
-pub fn file_uri(path: &Path) -> String {
+fn file_uri(path: &Path) -> String {
     let text = path.to_string_lossy().replace('\\', "/");
     let mut out = String::from("file:///");
     for b in text.trim_start_matches('/').bytes() {
@@ -178,15 +179,19 @@ pub fn file_uri(path: &Path) -> String {
 
 /// Case-insensitive "is `path` inside `dir`" for Windows paths (no file system access).
 #[must_use]
-pub fn is_inside(dir: &Path, path: &Path) -> bool {
-    let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase();
-    let (d, p) = (norm(dir), norm(path));
-    p.len() > d.len() && p.starts_with(&d) && p.as_bytes()[d.len()] == b'\\'
+fn is_inside(dir: &Path, path: &Path) -> bool {
+    let d = crate::detector::rules::normalize_path(&dir.to_string_lossy());
+    let p = crate::detector::rules::normalize_path(&path.to_string_lossy());
+    if d.ends_with('\\') {
+        p.len() > d.len() && p.starts_with(&d)
+    } else {
+        p.len() > d.len() && p.starts_with(&d) && p.as_bytes()[d.len()] == b'\\'
+    }
 }
 
 /// A PNG of the app icon, `size`×`size`.
 #[must_use]
-pub fn logo_png(size: u32) -> Vec<u8> {
+fn logo_png(size: u32) -> Vec<u8> {
     crate::png::encode_rgba(size, size, &art::render_rgba(IconKind::App, size))
 }
 
@@ -195,19 +200,7 @@ pub fn logo_png(size: u32) -> Vec<u8> {
 // ---------------------------------------------------------------------------
 
 fn message(text: &str, style: MESSAGEBOX_STYLE) -> bool {
-    let t = wide(text);
-    // SAFETY: modal message box with NUL-terminated strings.
-    unsafe { MessageBoxW(None, PCWSTR(t.as_ptr()), w!("STNU Setup"), style) == IDYES }
-}
-
-fn known_folder(id: &GUID) -> Result<PathBuf> {
-    // SAFETY: the returned buffer is owned by us and freed with CoTaskMemFree.
-    unsafe {
-        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).context("SHGetKnownFolderPath")?;
-        let path = PathBuf::from(p.to_string().unwrap_or_default());
-        CoTaskMemFree(Some(p.0 as *const c_void));
-        Ok(path)
-    }
+    message_box("STNU Setup", text, style)
 }
 
 fn shortcut_paths() -> Vec<PathBuf> {
@@ -238,15 +231,15 @@ fn stop_running_tray() {
 }
 
 fn create_shortcut(lnk: &Path, target: &Path) -> Result<()> {
-    let (t, dir, l) = (wide(&target.to_string_lossy()), wide(&target.parent().unwrap_or(target).to_string_lossy()), wide(&lnk.to_string_lossy()));
-    // SAFETY: COM is initialised (STA) by the caller; all strings are NUL-terminated.
+    let (t, dir, l) = (HSTRING::from(target.as_os_str()), HSTRING::from(target.parent().unwrap_or(target).as_os_str()), HSTRING::from(lnk.as_os_str()));
+    // SAFETY: COM is initialised (STA) by the caller; HSTRINGs are NUL-terminated.
     unsafe {
         let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).context("creating a ShellLink")?;
-        shell_link.SetPath(PCWSTR(t.as_ptr()))?;
-        shell_link.SetWorkingDirectory(PCWSTR(dir.as_ptr()))?;
-        shell_link.SetIconLocation(PCWSTR(t.as_ptr()), 0)?;
+        shell_link.SetPath(&t)?;
+        shell_link.SetWorkingDirectory(&dir)?;
+        shell_link.SetIconLocation(&t, 0)?;
         shell_link.SetDescription(w!("Holds back notifications while you play"))?;
-        shell_link.cast::<IPersistFile>()?.Save(PCWSTR(l.as_ptr()), true).with_context(|| format!("saving {}", lnk.display()))?;
+        shell_link.cast::<IPersistFile>()?.Save(&l, true).with_context(|| format!("saving {}", lnk.display()))?;
     }
     Ok(())
 }
@@ -263,32 +256,28 @@ impl Drop for Key {
 }
 impl Key {
     fn create(path: &str) -> Result<Self> {
-        let p = wide(path);
         let mut key = HKEY::default();
         // SAFETY: valid out pointer and NUL-terminated name.
-        unsafe { RegCreateKeyExW(HKEY_CURRENT_USER, PCWSTR(p.as_ptr()), None, None, REG_OPTION_NON_VOLATILE, KEY_WRITE, None, &raw mut key, None) }
+        unsafe { RegCreateKeyExW(HKEY_CURRENT_USER, &HSTRING::from(path), None, None, REG_OPTION_NON_VOLATILE, KEY_WRITE, None, &raw mut key, None) }
             .ok()
             .with_context(|| format!("creating HKCU\\{path}"))?;
         Ok(Self(key))
     }
     fn set_str(&self, name: &str, value: &str) -> Result<()> {
-        let (n, v) = (wide(name), wide(value));
-        let bytes: Vec<u8> = v.iter().flat_map(|c| c.to_le_bytes()).collect();
+        let bytes: Vec<u8> = value.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect();
         // SAFETY: REG_SZ data including its NUL terminator.
-        unsafe { RegSetValueExW(self.0, PCWSTR(n.as_ptr()), None, REG_SZ, Some(&bytes)) }.ok().with_context(|| format!("writing {name}"))
+        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, REG_SZ, Some(&bytes)) }.ok().with_context(|| format!("writing {name}"))
     }
     fn set_dword(&self, name: &str, value: u32) -> Result<()> {
-        let n = wide(name);
         // SAFETY: REG_DWORD data, 4 bytes.
-        unsafe { RegSetValueExW(self.0, PCWSTR(n.as_ptr()), None, REG_DWORD, Some(&value.to_le_bytes())) }.ok().with_context(|| format!("writing {name}"))
+        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, REG_DWORD, Some(&value.to_le_bytes())) }.ok().with_context(|| format!("writing {name}"))
     }
 }
 
 fn uninstall_entry_exists() -> bool {
-    let p = wide(UNINSTALL_KEY);
     let mut key = HKEY::default();
     // SAFETY: read-only open; the key is closed by `Key`.
-    let ok = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(p.as_ptr()), None, KEY_READ, &raw mut key) }.is_ok();
+    let ok = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(UNINSTALL_KEY), None, KEY_READ, &raw mut key) }.is_ok();
     if ok {
         drop(Key(key));
     }
@@ -327,14 +316,15 @@ impl Drop for Store {
 }
 
 fn open_machine_trusted_people(read_only: bool) -> Result<Store> {
-    let name = wide("TrustedPeople");
     let mut flags = CERT_SYSTEM_STORE_LOCAL_MACHINE;
     if read_only {
         flags |= CERT_STORE_READONLY_FLAG.0;
     }
-    // SAFETY: system-store provider with a NUL-terminated store name.
-    let h = unsafe { CertOpenStore(CERT_STORE_PROV_SYSTEM_W, CERT_QUERY_ENCODING_TYPE(0), None, CERT_OPEN_STORE_FLAGS(flags), Some(name.as_ptr().cast())) }
-        .context("opening LocalMachine\\TrustedPeople")?;
+    // SAFETY: system-store provider with a NUL-terminated static store name.
+    let h = unsafe {
+        CertOpenStore(CERT_STORE_PROV_SYSTEM_W, CERT_QUERY_ENCODING_TYPE(0), None, CERT_OPEN_STORE_FLAGS(flags), Some(w!("TrustedPeople").as_ptr().cast()))
+    }
+    .context("opening LocalMachine\\TrustedPeople")?;
     Ok(Store(h))
 }
 
@@ -377,9 +367,9 @@ fn trust_cert_main() -> ExitCode {
 
 /// Runs this exe elevated with `--trust-cert` (one UAC prompt) and waits.
 fn elevate_trust() -> Result<()> {
-    let exe = wide(&std::env::current_exe()?.to_string_lossy());
+    let exe = HSTRING::from(std::env::current_exe()?.as_os_str());
     let mut info = SHELLEXECUTEINFOW {
-        cbSize: u32::try_from(std::mem::size_of::<SHELLEXECUTEINFOW>())?,
+        cbSize: u32::try_from(size_of::<SHELLEXECUTEINFOW>())?,
         fMask: SEE_MASK_NOCLOSEPROCESS,
         lpVerb: w!("runas"),
         lpFile: PCWSTR(exe.as_ptr()),
@@ -630,9 +620,8 @@ fn uninstall() -> Result<bool> {
     for lnk in shortcut_paths() {
         let _ = std::fs::remove_file(lnk);
     }
-    let key = wide(UNINSTALL_KEY);
     // SAFETY: deletes our own key under HKCU; a missing key is fine.
-    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr())) };
+    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(UNINSTALL_KEY)) };
     if let Some(dir) = install_dir()
         && dir.exists()
         && let Err(e) = std::fs::remove_dir_all(&dir)
@@ -695,6 +684,8 @@ mod tests {
     fn inside_is_case_insensitive_and_needs_a_separator() {
         let dir = Path::new(r"C:\Users\x\AppData\Local\Programs\STNU");
         assert!(is_inside(dir, Path::new(r"c:\users\X\appdata\local\programs\stnu\stnu.exe")));
+        assert!(is_inside(dir, Path::new(r"\\?\C:\Users\x\AppData\Local\Programs\STNU\stnu.exe")));
+        assert!(is_inside(Path::new(r"C:\"), Path::new(r"C:\Windows\notepad.exe")));
         assert!(is_inside(Path::new(r"C:\a\"), Path::new(r"C:\a\b")));
         assert!(!is_inside(dir, Path::new(r"C:\Users\x\AppData\Local\Programs\STNU-old\stnu.exe")));
         assert!(!is_inside(dir, dir));

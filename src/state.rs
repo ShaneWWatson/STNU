@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! The session state machine (spec §6): IDLE → ENTERING → GAMING ⇄ GRACE → IDLE.
+//! The session state machine: IDLE → ENTERING → GAMING ⇄ GRACE → IDLE.
 //!
 //! Pure logic: time is passed in as a monotonic [`Duration`] since start, and
 //! the "is the game process still alive?" question is answered by a closure.
@@ -61,8 +61,8 @@ pub enum State {
 
 impl State {
     /// True while notifications should be held (GAMING or GRACE).
-    #[must_use]
-    pub fn is_session(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn is_session(&self) -> bool {
         matches!(self, Self::Gaming { .. } | Self::Grace { .. })
     }
 

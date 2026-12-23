@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Manual include / exclude lists (spec §5.1 signals A and X) and path helpers.
+//! Manual include / exclude lists (signals A and X) and path helpers.
 //!
 //! An entry is either an **exe name** (`"vlc.exe"`), which matches that file name
 //! anywhere, or a **full path** (contains `\` or `/`), which matches exactly that

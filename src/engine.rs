@@ -298,16 +298,17 @@ impl Engine {
             let game = session_game(self.sm.state());
             let exe = game.and_then(|g| g.exe.as_deref());
             let name = game.map_or_default(GameId::name);
-            for ev in f.session.step(&mut f.src, &self.policy, &mut self.held, exe, &name, Instant::now(), store::now_ms()) {
+            for ev in f.session.step(&mut f.src, &self.policy, &mut self.held, exe, &name, now, store::now_ms()) {
                 out.push(EngineEvent::Filter(ev));
             }
         }
 
-        if Instant::now() >= self.next_config {
-            self.next_config = Instant::now() + CONFIG_POLL;
+        let after = Instant::now();
+        if after >= self.next_config {
+            self.next_config = after + CONFIG_POLL;
             self.reload_config(&mut out);
         }
-        if Instant::now() >= self.next_rescan {
+        if after >= self.next_rescan {
             self.rescan();
         }
         out
@@ -468,7 +469,7 @@ fn session_game(state: &State) -> Option<&GameId> {
 }
 
 /// Logs an event. Privacy: app names, reasons and counts only, never
-/// notification text (spec §7.5).
+/// notification text.
 pub fn log_event(ev: &EngineEvent, state: &str) {
     match ev {
         EngineEvent::Transition(t) => match t {

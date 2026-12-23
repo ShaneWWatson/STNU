@@ -6,7 +6,7 @@
 //! `RequestAccessAsync` must run on a UI (STA) thread. Blocking an STA on an
 //! async operation without pumping messages can deadlock, so every `WinRT` async
 //! call goes through [`wait`], which pumps while it waits. The main loop also
-//! "sleeps" with [`pump_for`] so callbacks keep flowing. (Proven in Phase 0.)
+//! "sleeps" with [`pump_for`] so callbacks keep flowing.
 
 use std::time::{Duration, Instant};
 

@@ -16,7 +16,7 @@ use windows::Foundation::{AsyncStatus, IAsyncOperation};
 use windows::Win32::System::WinRT::{RO_INIT_SINGLETHREADED, RoInitialize, RoUninitialize};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT,
-    TranslateMessage,
+    TranslateMessage, WM_QUIT,
 };
 use windows::core::RuntimeType;
 
@@ -43,15 +43,22 @@ impl Drop for Sta {
 }
 
 /// Dispatches every message currently waiting in this thread's queue.
-fn drain_messages() {
+/// Returns `true` if `WM_QUIT` was received.
+fn drain_messages() -> bool {
+    let mut quit = false;
     let mut msg = MSG::default();
     // SAFETY: standard Win32 message loop on the calling thread.
     unsafe {
         while PeekMessageW(&raw mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            if msg.message == WM_QUIT {
+                quit = true;
+                continue;
+            }
             let _ = TranslateMessage(&raw const msg);
             DispatchMessageW(&raw const msg);
         }
     }
+    quit
 }
 
 /// Pumps messages for `duration`, waking immediately when a message arrives
@@ -59,12 +66,15 @@ fn drain_messages() {
 pub fn pump_for(duration: Duration) {
     let deadline = Instant::now() + duration;
     loop {
-        drain_messages();
+        if drain_messages() {
+            break;
+        }
         let now = Instant::now();
         if now >= deadline {
             break;
         }
-        let remaining = u32::try_from((deadline - now).as_millis()).unwrap_or(u32::MAX).max(1);
+        // Clamp below u32::MAX so MsgWaitForMultipleObjectsEx never sees INFINITE.
+        let remaining = u32::try_from((deadline - now).as_millis()).unwrap_or(u32::MAX - 1).clamp(1, u32::MAX - 1);
         // SAFETY: no handles passed; just waits for input or timeout.
         unsafe {
             let _ = MsgWaitForMultipleObjectsEx(None, remaining, QS_ALLINPUT, MWMO_INPUTAVAILABLE);

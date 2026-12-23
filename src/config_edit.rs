@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Shane Watson
 
 //! Edits `config.toml` for the tray's "Add current app to games" and "Exclude
-//! current app" (spec §8.2), keeping the user's comments and layout
+//! current app", keeping the user's comments and layout
 //! (`toml_edit`). Pure text-in/text-out plus a small file wrapper.
 
 use std::path::Path;
@@ -81,13 +81,7 @@ pub fn add_exe_to_file(path: &Path, list: GameList, exe: &str) -> Result<()> {
     let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     let new_text = add_exe(&text, list, exe)?;
     crate::config::Config::from_toml_str(&new_text).context("edited config would be invalid")?;
-    let tmp = path.with_extension("toml.tmp");
-    std::fs::write(&tmp, new_text).with_context(|| format!("writing {}", tmp.display()))?;
-    if let Err(e) = std::fs::rename(&tmp, path) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e).with_context(|| format!("replacing {}", path.display()));
-    }
-    Ok(())
+    crate::platform::write_atomic(path, new_text.as_bytes()).with_context(|| format!("writing {}", path.display()))
 }
 
 #[cfg(test)]

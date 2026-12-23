@@ -18,8 +18,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow};
 use windows::Win32::Foundation::TRUE;
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
-use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MessageBoxW};
-use windows::core::{BOOL, PCWSTR, w};
+use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE};
+use windows::core::BOOL;
 
 use crate::apartment::{self, Sta};
 use crate::cli::{Cli, Command, LoopOptions};
@@ -32,7 +32,6 @@ use crate::filter::listener::{self, Access};
 use crate::filter::store::{self, HeldStore};
 use crate::startup::{self, Startup};
 use crate::summary;
-use crate::tray::shell::wide;
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -104,11 +103,7 @@ fn config_path(cli: &Cli) -> Result<PathBuf> {
 }
 
 fn message_box(text: &str, style: MESSAGEBOX_STYLE) {
-    let t = wide(text);
-    // SAFETY: modal message box with NUL-terminated strings.
-    unsafe {
-        MessageBoxW(None, PCWSTR(t.as_ptr()), w!("STNU"), MB_OK | style);
-    }
+    crate::platform::message_box("STNU", text, MB_OK | style);
 }
 
 /// `stnu.exe` entry point: the tray app. No console exists, so problems are

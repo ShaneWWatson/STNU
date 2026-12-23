@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! The tray app (spec §8): notification-area icon + menu, summary toast,
+//! The tray app: notification-area icon + menu, summary toast,
 //! held-list window, pause for 1 hour. Runs the [`crate::engine::Engine`] on the main STA thread.
 
 pub mod art;
@@ -22,18 +22,17 @@ mod imp {
 
     use anyhow::{Context, Result};
     use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, LPARAM, WPARAM};
-    use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::System::Threading::CreateMutexW;
-    use windows::Win32::UI::Shell::{FOLDERID_System, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellExecuteW};
+    use windows::Win32::UI::Shell::{FOLDERID_System, ShellExecuteW};
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, MessageBoxW, PostMessageW, SW_SHOWNORMAL,
+        FindWindowW, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, PostMessageW, SW_SHOWNORMAL,
     };
-    use windows::core::{PCWSTR, w};
+    use windows::core::{HSTRING, w};
 
     use super::art::IconKind;
     use super::held_window::HeldWindow;
     use super::icons::IconSet;
-    use super::shell::{self, Menu, MenuItem, TRAY_CLASS, Tray, UiCommand, WM_STNU_SHOW_HELD, wide};
+    use super::shell::{self, Menu, MenuItem, TRAY_CLASS, Tray, UiCommand, WM_STNU_SHOW_HELD};
     use crate::apartment;
     use crate::config::SummaryMode;
     use crate::config_edit::{self, GameList};
@@ -42,9 +41,10 @@ mod imp {
     use crate::filter::FilterEvent;
     use crate::filter::listener::{self, Access};
     use crate::firstrun::{self, AppState};
-    use crate::startup::{self, Startup};
     use crate::notify::Notifier;
     use crate::pause::DEFAULT_PAUSE;
+    use crate::platform::{known_folder, message_box};
+    use crate::startup::{self, Startup};
     use crate::summary::{self, StatusInfo};
 
     const ID_FIX: u32 = 2;
@@ -90,12 +90,10 @@ mod imp {
 
     /// Modal message box (only used before the engine starts, or for quick notices).
     fn ask(text: &str, style: MESSAGEBOX_STYLE) -> bool {
-        let t = wide(text);
-        // SAFETY: modal message box with NUL-terminated strings.
-        unsafe { MessageBoxW(None, PCWSTR(t.as_ptr()), w!("STNU"), style) == IDYES }
+        message_box("STNU", text, style)
     }
 
-    /// Spec §7.1: explain, then ask (only if Windows has never asked).
+    /// Explain, then ask (only if Windows has never asked).
     /// `explained` = the welcome already explained it. Returns (filtering possible, warning).
     fn check_access(explained: bool) -> (bool, Option<String>) {
         match listener::access_status() {
@@ -117,7 +115,7 @@ mod imp {
         }
     }
 
-    /// First run (spec §9 Phase 4): welcome + privacy note, Windows' permission
+    /// First run: welcome + privacy note, Windows' permission
     /// prompt, a default config file, and the start-with-Windows question.
     /// Shown once per [`firstrun::WELCOME_VERSION`]. Returns the access result.
     fn first_run(config_path: &Path) -> (bool, Option<String>) {
@@ -148,24 +146,16 @@ mod imp {
     }
 
     fn shell_open(target: &str) -> bool {
-        let t = wide(target);
-        // SAFETY: ShellExecuteW with NUL-terminated strings; returns > 32 on success.
-        let r = unsafe { ShellExecuteW(None, w!("open"), PCWSTR(t.as_ptr()), None, None, SW_SHOWNORMAL) };
+        // SAFETY: ShellExecuteW with HSTRING-backed NUL-terminated string; returns > 32 on success.
+        let r = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(target), None, None, SW_SHOWNORMAL) };
         r.0 as isize > 32
     }
 
     fn system32_notepad() -> String {
-        // SAFETY: SHGetKnownFolderPath allocates with CoTaskMemAlloc; freed below.
-        unsafe {
-            if let Ok(p) = SHGetKnownFolderPath(&FOLDERID_System, KF_FLAG_DEFAULT, None) {
-                let s = p.to_string().ok();
-                CoTaskMemFree(Some(p.0.cast()));
-                if let Some(dir) = s {
-                    let candidate = PathBuf::from(dir).join("notepad.exe");
-                    if candidate.is_file() {
-                        return candidate.to_string_lossy().into_owned();
-                    }
-                }
+        if let Ok(dir) = known_folder(&FOLDERID_System) {
+            let candidate = dir.join("notepad.exe");
+            if candidate.is_file() {
+                return candidate.to_string_lossy().into_owned();
             }
         }
         "notepad.exe".to_owned()
@@ -180,11 +170,11 @@ mod imp {
         if !is_toml || !shell_open(&p) {
             // Only delegate .toml files to shell associations; otherwise (or if no
             // app is registered for .toml) open directly in Notepad from System32.
-            let notepad = wide(&system32_notepad());
-            let args = wide(&format!("\"{p}\""));
-            // SAFETY: ShellExecuteW with NUL-terminated strings.
+            let notepad = system32_notepad();
+            let args = format!("\"{p}\"");
+            // SAFETY: ShellExecuteW with HSTRING-backed NUL-terminated strings.
             unsafe {
-                let _ = ShellExecuteW(None, w!("open"), PCWSTR(notepad.as_ptr()), PCWSTR(args.as_ptr()), None, SW_SHOWNORMAL);
+                let _ = ShellExecuteW(None, w!("open"), &HSTRING::from(notepad), &HSTRING::from(args), None, SW_SHOWNORMAL);
             }
         }
     }
@@ -261,7 +251,8 @@ mod imp {
 
         fn refresh_icon(&mut self) {
             let st = self.engine.status();
-            let kind = if self.warning().is_some() {
+            let w = self.warning();
+            let kind = if w.is_some() {
                 IconKind::Warning
             } else if st.paused_for.is_some() {
                 IconKind::Paused
@@ -270,15 +261,22 @@ mod imp {
             } else {
                 IconKind::Idle
             };
-            let tip: String = format!("STNU – {}", self.status_text()).chars().take(127).collect();
-            if (kind, tip.clone()) != self.shown {
+            let line = summary::status_line(&StatusInfo {
+                game: st.game.as_deref(),
+                held_this_session: st.held_this_session,
+                paused_for: st.paused_for,
+                warning: w.as_deref(),
+            });
+            let tip: String = format!("STNU – {line}").chars().take(127).collect();
+            if kind != self.shown.0 || tip != self.shown.1 {
                 self.tray.update(self.icons.get(kind), &tip);
                 self.shown = (kind, tip);
             }
             // Tell the user once per distinct problem (click the icon for the fix).
-            let w = self.warning();
-            if w.is_some() && w != self.warned {
-                self.tray.balloon("STNU needs attention", &format!("{}. Click the tray icon for the fix.", w.clone().unwrap_or_default()), true, false);
+            if let Some(msg) = &w
+                && w != self.warned
+            {
+                self.tray.balloon("STNU needs attention", &format!("{msg}. Click the tray icon for the fix."), true, false);
             }
             self.warned = w;
         }

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Notification filtering while a game session is active (spec §7.3).
+//! Notification filtering while a game session is active.
 //!
 //! [`FilterSession`] is created when a session starts and dropped when it ends,
 //! so there is **no listener activity while IDLE**. It is written against the
 //! [`NotificationSource`] trait; [`listener::WinRtSource`] is the real Windows
 //! implementation and the tests use an in-memory fake.
 //!
-//! Strategy (from Phase 0 measurements, see NOTES.md):
+//! Strategy (see NOTES.md for measurements):
 //! * **Event-first:** when `NotificationChanged` works (needs package identity),
 //!   each `Added` event is looked up by id and handled at once (~0.45 s to removal).
 //!   A slow 5 s poll is the safety net.
@@ -48,7 +48,7 @@ pub struct Toast {
     pub texts: Vec<String>,
 }
 
-/// Access to the notification center (spec rule 5: `WinRT` behind a trait).
+/// Access to the notification center (`WinRT` behind a trait).
 pub trait NotificationSource {
     /// Ids of every toast present now (used for the session baseline).
     ///
@@ -65,7 +65,7 @@ pub trait NotificationSource {
     /// # Errors
     /// Listener failures.
     fn get(&mut self, id: u32) -> Result<Option<Toast>>;
-    /// Removes one toast (also hides its banner, per Phase 0).
+    /// Removes one toast (also hides its banner).
     ///
     /// # Errors
     /// Listener failures.

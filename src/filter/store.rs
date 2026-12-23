@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Held-notification store (spec §7.5).
+//! Held-notification store.
 //!
 //! * In memory by default. With `persist_held = true` every change is also
 //!   written to `%LOCALAPPDATA%\STNU\held.json` (written to a temp file, then
@@ -184,7 +184,7 @@ impl HeldStore {
 
     fn save(&self) {
         let Some(path) = &self.path else { return };
-        if let Err(e) = write_atomic(path, &self.items) {
+        if let Err(e) = save_items(path, &self.items) {
             tracing::warn!(file = %path.display(), error = %e, "could not save held notifications");
         }
     }
@@ -197,13 +197,9 @@ fn cap_items(items: &mut Vec<HeldNotification>) {
     }
 }
 
-fn write_atomic(path: &Path, items: &[HeldNotification]) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(items).map_err(std::io::Error::other)?)?;
-    std::fs::rename(&tmp, path)
+fn save_items(path: &Path, items: &[HeldNotification]) -> std::io::Result<()> {
+    let bytes = serde_json::to_vec_pretty(items).map_err(std::io::Error::other)?;
+    crate::platform::write_atomic(path, &bytes)
 }
 
 /// "Discord (3) · Outlook (2)".
@@ -257,6 +253,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
 
         let mut s = HeldStore::persistent(path.clone());
+        assert!(s.is_empty());
         assert_eq!(s.len(), 0);
         s.push(item("Discord", 42));
         drop(s);
@@ -298,7 +295,7 @@ mod tests {
         assert_eq!(s.len(), 1, "in-memory items kept");
 
         // Pre-populate disk file and switch an in-memory store onto it -> merged.
-        write_atomic(&path, &[item("Older", 5), item("Same", 15)]).unwrap();
+        save_items(&path, &[item("Older", 5), item("Same", 15)]).unwrap();
         let mut m = HeldStore::in_memory();
         m.push(item("Same", 15));
         m.push(item("Newer", 20));

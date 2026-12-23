@@ -1,12 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Platform abstraction (spec rule 5: keep Win32/WinRT behind traits).
+//! Platform abstraction: keep Win32/WinRT behind traits.
 //!
 //! The detector and state machine only see the plain types and the
 //! [`SystemProbe`] trait defined here, so they can be tested with fakes. The
-//! Windows-only helpers below (`registry`, drive letters, process liveness)
-//! are compiled only on Windows.
+//! Windows-only helpers below (`registry`, drive letters, process liveness,
+//! known folders, message boxes) are compiled only on Windows.
+
+use std::path::Path;
+
+/// Writes `bytes` to `path` atomically (sibling `.tmp` file + rename).
+///
+/// Creates parent directories if missing and removes the temporary file if
+/// the rename fails.
+///
+/// # Errors
+/// I/O errors creating directories, writing the temp file, or renaming it.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".tmp");
+    let tmp = path.with_file_name(name);
+    if let Err(e) = std::fs::write(&tmp, bytes) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
 
 /// What we know about the window in the foreground.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,6 +146,31 @@ pub fn is_process_alive(pid: u32) -> bool {
     }
 }
 
+/// Resolves a Windows known folder (wraps `SHGetKnownFolderPath` + `CoTaskMemFree`).
+#[cfg(windows)]
+pub(crate) fn known_folder(id: &windows::core::GUID) -> anyhow::Result<std::path::PathBuf> {
+    use std::ffi::c_void;
+    use anyhow::Context;
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    // SAFETY: the returned buffer is owned by us and freed with CoTaskMemFree.
+    unsafe {
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).context("SHGetKnownFolderPath")?;
+        let path = std::path::PathBuf::from(p.to_string().unwrap_or_default());
+        CoTaskMemFree(Some(p.0.cast::<c_void>()));
+        Ok(path)
+    }
+}
+
+/// Shows a modal `MessageBoxW`; returns `true` when the user clicked Yes.
+#[cfg(windows)]
+pub(crate) fn message_box(caption: &str, text: &str, style: windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IDYES, MessageBoxW};
+    use windows::core::HSTRING;
+    // SAFETY: modal message box with HSTRING-backed NUL-terminated UTF-16 strings.
+    unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(caption), style) == IDYES }
+}
+
 /// Minimal read-only registry helpers.
 #[cfg(windows)]
 pub mod registry {
@@ -128,6 +180,18 @@ pub mod registry {
         RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
     };
     use windows::core::{HSTRING, PWSTR};
+
+    /// An open registry key, closed automatically on drop.
+    struct RegKey(HKEY);
+
+    impl Drop for RegKey {
+        fn drop(&mut self) {
+            // SAFETY: handle opened by RegOpenKeyExW, closed once.
+            unsafe {
+                let _ = RegCloseKey(self.0);
+            }
+        }
+    }
 
     /// Which registry hive to read.
     #[derive(Debug, Clone, Copy)]
@@ -173,23 +237,23 @@ pub mod registry {
         let sk = HSTRING::from(subkey);
         let mut key = HKEY::default();
         let mut out = Vec::new();
-        // SAFETY: open/enumerate/close a key handle we own.
+        // SAFETY: open/enumerate a key handle owned by `RegKey` (closed on drop).
         unsafe {
-            if RegOpenKeyExW(hive.handle(), &sk, None, KEY_READ, &raw mut key) != ERROR_SUCCESS {
+            if RegOpenKeyExW(hive.handle(), &sk, None, KEY_READ, &raw mut key).is_err() {
                 return out;
             }
+            let key = RegKey(key);
             let mut index = 0u32;
             loop {
                 let mut name = [0u16; 256];
                 let mut len = u32::try_from(name.len()).unwrap_or(0);
-                let rc = RegEnumKeyExW(key, index, Some(PWSTR(name.as_mut_ptr())), &raw mut len, None, None, None, None);
+                let rc = RegEnumKeyExW(key.0, index, Some(PWSTR(name.as_mut_ptr())), &raw mut len, None, None, None, None);
                 if rc != ERROR_SUCCESS {
                     break;
                 }
                 out.push(String::from_utf16_lossy(&name[..len as usize]));
                 index += 1;
             }
-            let _ = RegCloseKey(key);
         }
         out
     }

@@ -23,7 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     UnregisterClassW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_ENDSESSION, WM_NULL,
     WM_QUERYENDSESSION, WM_TIMER, WNDCLASSW,
 };
-use windows::core::{PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR, w};
 
 /// Window class of the hidden tray window (also used to find a running instance).
 pub const TRAY_CLASS: PCWSTR = w!("ShadowHawkX.STNU.Tray");
@@ -253,8 +253,7 @@ impl Tray {
                         if i.checked {
                             flags |= MF_CHECKED;
                         }
-                        let text = wide(&i.text);
-                        let _ = AppendMenuW(menu, flags, i.id as usize, PCWSTR(text.as_ptr()));
+                        let _ = AppendMenuW(menu, flags, i.id as usize, &HSTRING::from(&i.text));
                     }
                 }
             }
@@ -285,12 +284,6 @@ impl Drop for Tray {
             }
         }
     }
-}
-
-/// NUL-terminated UTF-16.
-#[must_use]
-pub fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 /// Copies `s` into a fixed buffer, truncating without splitting UTF-16

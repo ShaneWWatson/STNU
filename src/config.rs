@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Configuration: load, validate and hot-reload `config.toml` (spec §10).
+//! Configuration: load, validate and hot-reload `config.toml`.
 //!
 //! * Every field has a default, so a partial (or empty) file is valid.
 //! * Unknown keys are rejected (`deny_unknown_fields`) so a typo like
@@ -24,7 +24,7 @@ pub const APP_DIR: &str = "STNU";
 const MAX_GRACE_SECONDS: u32 = 600;
 const MAX_DEBOUNCE_SECONDS: u32 = 60;
 
-/// Full-screen apps that are not games (spec §5.1, signal X).
+/// Full-screen apps that are not games (signal X veto).
 pub const DEFAULT_EXCLUDES: &[&str] = &[
     // Browsers
     "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe",
@@ -37,7 +37,7 @@ pub const DEFAULT_EXCLUDES: &[&str] = &[
     "LockApp.exe", "ScreenClippingHost.exe",
 ];
 
-/// How notifications are treated while gaming (spec §7.4).
+/// How notifications are treated while gaming.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
@@ -50,7 +50,7 @@ pub enum Mode {
     VipOnly,
 }
 
-/// What happens to held notifications when a session ends (spec §8.1).
+/// What happens to held notifications when a session ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SummaryMode {

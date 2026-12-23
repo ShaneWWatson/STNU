@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Game library discovery (spec §5.2, signal B).
+//! Game library discovery (signal B).
 //!
 //! Builds a list of folders that contain installed games (Steam, GOG, Epic,
 //! Xbox, user-configured). An exe inside any of them counts as a game.

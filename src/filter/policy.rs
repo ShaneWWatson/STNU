@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Notification policy (spec §7.3 step 1 and §7.4). Pure logic.
+//! Notification policy. Pure logic.
 //!
 //! First match wins:
 //! 1. this app's own toasts → Allow

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Icon artwork (spec §8.4), drawn in code so there are no image files.
+//! Icon artwork, drawn in code so there are no image files.
 //! Pure: returns pixels; `icons.rs` turns them into tray HICONs, `build.rs`
 //! (which includes this file) into the exe's icon resource, and the installer
 //! into the package's logo PNGs.
@@ -29,6 +29,10 @@ const WHITE: [u8; 3] = [0xFF, 0xFF, 0xFF];
 /// Renders `size`×`size` pixels, row-major top-down, each `[B, G, R, A]` premultiplied.
 #[must_use]
 pub fn render(kind: IconKind, size: u32) -> Vec<[u8; 4]> {
+    render_with(kind, size, premultiply)
+}
+
+fn render_with(kind: IconKind, size: u32, encode: impl Fn([u8; 3], f64) -> [u8; 4]) -> Vec<[u8; 4]> {
     let s = f64::from(size);
     let c = s / 2.0;
     let r = s / 2.0 - 0.5;
@@ -48,7 +52,7 @@ pub fn render(kind: IconKind, size: u32) -> Vec<[u8; 4]> {
             if coverage > 0.0 && glyph(kind, fx / s, fy / s) {
                 rgb = WHITE;
             }
-            px.push(premultiply(rgb, coverage));
+            px.push(encode(rgb, coverage));
         }
     }
     px
@@ -79,36 +83,28 @@ fn glyph(kind: IconKind, u: f64, v: f64) -> bool {
 /// what PNG files want.
 #[must_use]
 pub fn render_rgba(kind: IconKind, size: u32) -> Vec<[u8; 4]> {
-    render(kind, size).into_iter().map(|[b, g, r, a]| unpremultiply([r, g, b], a)).collect()
+    render_with(kind, size, |rgb, a| {
+        let alpha = to_byte(a * 255.0);
+        if alpha == 0 { [0, 0, 0, 0] } else { [rgb[0], rgb[1], rgb[2], alpha] }
+    })
 }
 
 /// Straight alpha `[B, G, R, A]`: what icon (.ico / resource) bitmaps want.
 #[must_use]
 pub fn render_bgra_straight(kind: IconKind, size: u32) -> Vec<[u8; 4]> {
-    render(kind, size)
-        .into_iter()
-        .map(|[b, g, r, a]| {
-            let [r2, g2, b2, a2] = unpremultiply([r, g, b], a);
-            [b2, g2, r2, a2]
-        })
-        .collect()
+    render_with(kind, size, |rgb, a| {
+        let alpha = to_byte(a * 255.0);
+        if alpha == 0 { [0, 0, 0, 0] } else { [rgb[2], rgb[1], rgb[0], alpha] }
+    })
 }
 
-fn unpremultiply(rgb: [u8; 3], a: u8) -> [u8; 4] {
-    if a == 0 {
-        return [0, 0, 0, 0];
-    }
-    #[allow(clippy::cast_possible_truncation)] // c <= a, so the result is <= 255
-    let f = |c: u8| ((u32::from(c) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8;
-    [f(rgb[0]), f(rgb[1]), f(rgb[2]), a]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // values are clamped to 0..=255
+fn to_byte(v: f64) -> u8 {
+    v.round().clamp(0.0, 255.0) as u8
 }
 
 fn premultiply(rgb: [u8; 3], a: f64) -> [u8; 4] {
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // values are clamped to 0..=255
-    let m = |c: u8| (f64::from(c) * a).round().clamp(0.0, 255.0) as u8;
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let alpha = (a * 255.0).round().clamp(0.0, 255.0) as u8;
-    [m(rgb[2]), m(rgb[1]), m(rgb[0]), alpha]
+    [to_byte(f64::from(rgb[2]) * a), to_byte(f64::from(rgb[1]) * a), to_byte(f64::from(rgb[0]) * a), to_byte(a * 255.0)]
 }
 
 #[cfg(test)]

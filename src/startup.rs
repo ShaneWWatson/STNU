@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! "Start with Windows" (spec §8.2, §9 Phase 4) through the package's
+//! "Start with Windows" through the package's
 //! `StartupTask` extension (`packaging/AppxManifest.xml`, task id
 //! [`TASK_ID`]). Documented API: `Windows.ApplicationModel.StartupTask`.
 //! Requires package identity; without it the feature is unavailable.

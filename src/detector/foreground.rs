@@ -42,8 +42,7 @@ pub fn query() -> Option<ForegroundInfo> {
 }
 
 /// Full image path of a process, or `None` (elevated/protected/exited).
-#[must_use]
-pub fn exe_path(pid: u32) -> Option<String> {
+fn exe_path(pid: u32) -> Option<String> {
     // SAFETY: open with the least privilege that allows the query; handle closed below.
     unsafe {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;

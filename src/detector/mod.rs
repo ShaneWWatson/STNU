@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Shane Watson
 
-//! Game detection (spec §5): combines the signals into a verdict.
+//! Game detection: combines the signals into a verdict.
 //!
 //! | Signal | Strength | Source |
 //! |---|---|---|
