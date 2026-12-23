@@ -66,7 +66,10 @@ fn glyph(kind: IconKind, u: f64, v: f64) -> bool {
         // Solid disc = active.
         IconKind::Gaming => false,
         // Two vertical bars.
-        IconKind::Paused => (0.30..0.44).contains(&u) && (0.28..0.72).contains(&v) || (0.56..0.70).contains(&u) && (0.28..0.72).contains(&v),
+        IconKind::Paused => {
+            (0.30..0.44).contains(&u) && (0.28..0.72).contains(&v)
+                || (0.56..0.70).contains(&u) && (0.28..0.72).contains(&v)
+        }
         // "!" = bar + dot.
         IconKind::Warning => (0.43..0.57).contains(&u) && ((0.20..0.58).contains(&v) || (0.68..0.80).contains(&v)),
         // A "no" sign: a ring plus a diagonal bar, i.e. "notifications: no".

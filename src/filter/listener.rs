@@ -16,7 +16,8 @@ use windows::ApplicationModel::Package;
 use windows::Foundation::TypedEventHandler;
 use windows::UI::Notifications::Management::{UserNotificationListener, UserNotificationListenerAccessStatus};
 use windows::UI::Notifications::{
-    KnownNotificationBindings, NotificationKinds, UserNotification, UserNotificationChangedEventArgs, UserNotificationChangedKind,
+    KnownNotificationBindings, NotificationKinds, UserNotification, UserNotificationChangedEventArgs,
+    UserNotificationChangedKind,
 };
 
 use super::{NotificationSource, Toast};
@@ -97,22 +98,26 @@ impl WinRtSource {
         let l = UserNotificationListener::Current().context("UserNotificationListener::Current() failed")?;
         let added: Arc<Mutex<Vec<u32>>> = Arc::default();
         let sink = Arc::clone(&added);
-        let handler = TypedEventHandler::<UserNotificationListener, UserNotificationChangedEventArgs>::new(move |_, args| {
-            if let Some(args) = args.as_ref()
-                && args.ChangeKind()? == UserNotificationChangedKind::Added
-            {
-                let id = args.UserNotificationId()?;
-                if let Ok(mut v) = sink.lock() {
-                    v.push(id);
+        let handler =
+            TypedEventHandler::<UserNotificationListener, UserNotificationChangedEventArgs>::new(move |_, args| {
+                if let Some(args) = args.as_ref()
+                    && args.ChangeKind()? == UserNotificationChangedKind::Added
+                {
+                    let id = args.UserNotificationId()?;
+                    if let Ok(mut v) = sink.lock() {
+                        v.push(id);
+                    }
                 }
-            }
-            Ok(())
-        });
+                Ok(())
+            });
         let token = match l.NotificationChanged(&handler) {
             Ok(t) => Some(t),
             Err(e) => {
                 // Expected without package identity (0x80070490).
-                tracing::info!(hresult = format!("{:#010X}", e.code().0), "change events unavailable; polling every 500 ms");
+                tracing::info!(
+                    hresult = format!("{:#010X}", e.code().0),
+                    "change events unavailable; polling every 500 ms"
+                );
                 None
             }
         };
@@ -132,12 +137,14 @@ impl Drop for WinRtSource {
 
 impl NotificationSource for WinRtSource {
     fn list_ids(&mut self) -> Result<HashSet<u32>> {
-        let list = wait(&self.l.GetNotificationsAsync(NotificationKinds::Toast)?, LIST_TIMEOUT).context("GetNotificationsAsync")?;
+        let list = wait(&self.l.GetNotificationsAsync(NotificationKinds::Toast)?, LIST_TIMEOUT)
+            .context("GetNotificationsAsync")?;
         Ok(list.into_iter().filter_map(|n| n.Id().ok()).collect())
     }
 
     fn list_new(&mut self, known: &HashSet<u32>) -> Result<(HashSet<u32>, Vec<Toast>)> {
-        let list = wait(&self.l.GetNotificationsAsync(NotificationKinds::Toast)?, LIST_TIMEOUT).context("GetNotificationsAsync")?;
+        let list = wait(&self.l.GetNotificationsAsync(NotificationKinds::Toast)?, LIST_TIMEOUT)
+            .context("GetNotificationsAsync")?;
         let mut present = HashSet::new();
         let mut fresh = Vec::new();
         for n in list {
@@ -179,7 +186,9 @@ fn to_toast(n: &UserNotification) -> Result<Toast> {
     let id = n.Id()?;
     let (app_name, aumid) = match n.AppInfo() {
         Ok(info) => (
-            info.DisplayInfo().and_then(|d| d.DisplayName()).map_or_else(|_| "<unknown>".into(), |s| s.to_string_lossy()),
+            info.DisplayInfo()
+                .and_then(|d| d.DisplayName())
+                .map_or_else(|_| "<unknown>".into(), |s| s.to_string_lossy()),
             info.AppUserModelId().map_or_default(|s| s.to_string_lossy()),
         ),
         Err(_) => ("<unknown>".into(), String::new()),

@@ -27,14 +27,33 @@ const MAX_DEBOUNCE_SECONDS: u32 = 60;
 /// Full-screen apps that are not games (signal X veto).
 pub const DEFAULT_EXCLUDES: &[&str] = &[
     // Browsers
-    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe",
+    "chrome.exe",
+    "msedge.exe",
+    "firefox.exe",
+    "brave.exe",
+    "opera.exe",
+    "vivaldi.exe",
     // Video players
-    "vlc.exe", "mpv.exe", "mpc-hc64.exe", "PotPlayerMini64.exe", "Video.UI.exe", "Microsoft.Media.Player.exe",
+    "vlc.exe",
+    "mpv.exe",
+    "mpc-hc64.exe",
+    "PotPlayerMini64.exe",
+    "Video.UI.exe",
+    "Microsoft.Media.Player.exe",
     // Meetings / presenting / remote desktop
-    "ms-teams.exe", "Teams.exe", "Zoom.exe", "POWERPNT.EXE", "mstsc.exe", "msrdc.exe",
+    "ms-teams.exe",
+    "Teams.exe",
+    "Zoom.exe",
+    "POWERPNT.EXE",
+    "mstsc.exe",
+    "msrdc.exe",
     // Shell
-    "explorer.exe", "ShellExperienceHost.exe", "StartMenuExperienceHost.exe", "SearchHost.exe",
-    "LockApp.exe", "ScreenClippingHost.exe",
+    "explorer.exe",
+    "ShellExperienceHost.exe",
+    "StartMenuExperienceHost.exe",
+    "SearchHost.exe",
+    "LockApp.exe",
+    "ScreenClippingHost.exe",
 ];
 
 /// How notifications are treated while gaming.
@@ -77,7 +96,13 @@ pub struct General {
 
 impl Default for General {
     fn default() -> Self {
-        Self { default_mode: Mode::HoldAll, grace_seconds: 15, enter_debounce_seconds: 3, persist_held: false, summary: SummaryMode::Repost }
+        Self {
+            default_mode: Mode::HoldAll,
+            grace_seconds: 15,
+            enter_debounce_seconds: 3,
+            persist_held: false,
+            summary: SummaryMode::Repost,
+        }
     }
 }
 

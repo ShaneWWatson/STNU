@@ -17,11 +17,11 @@ use windows::Win32::UI::Shell::{
     NIM_SETVERSION, NIN_BALLOONUSERCLICK, NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, EndMenu, GetCursorPos, HICON,
-    KillTimer, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MENU_ITEM_FLAGS, PostMessageW, RegisterClassW,
-    RegisterWindowMessageW, SetForegroundWindow, SetTimer, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
-    UnregisterClassW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_ENDSESSION, WM_NULL,
-    WM_QUERYENDSESSION, WM_TIMER, WNDCLASSW,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, EndMenu, GetCursorPos,
+    HICON, KillTimer, MENU_ITEM_FLAGS, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, PostMessageW, RegisterClassW,
+    RegisterWindowMessageW, SetForegroundWindow, SetTimer, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    TrackPopupMenuEx, UnregisterClassW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_ENDSESSION,
+    WM_NULL, WM_QUERYENDSESSION, WM_TIMER, WNDCLASSW,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -165,13 +165,31 @@ impl Tray {
         // SAFETY: standard window-class registration and hidden window creation.
         let hwnd = unsafe {
             let hinstance = GetModuleHandleW(None).context("GetModuleHandleW")?;
-            let wc = WNDCLASSW { lpfnWndProc: Some(tray_wndproc), hInstance: hinstance.into(), lpszClassName: TRAY_CLASS, ..Default::default() };
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(tray_wndproc),
+                hInstance: hinstance.into(),
+                lpszClassName: TRAY_CLASS,
+                ..Default::default()
+            };
             if RegisterClassW(&raw const wc) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS {
                 bail!("RegisterClassW failed");
             }
             TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::SeqCst);
-            CreateWindowExW(WINDOW_EX_STYLE(0), TRAY_CLASS, w!("STNU"), WINDOW_STYLE(0), 0, 0, 0, 0, None, None, Some(hinstance.into()), None)
-                .context("CreateWindowExW (tray)")?
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                TRAY_CLASS,
+                w!("STNU"),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                Some(hinstance.into()),
+                None,
+            )
+            .context("CreateWindowExW (tray)")?
         };
         TRAY_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
         let tray = Self { hwnd, icon, tip: tip.to_owned() };
@@ -180,7 +198,12 @@ impl Tray {
     }
 
     fn base(&self) -> NOTIFYICONDATAW {
-        NOTIFYICONDATAW { cbSize: u32::try_from(size_of::<NOTIFYICONDATAW>()).unwrap_or(0), hWnd: self.hwnd, uID: 1, ..Default::default() }
+        NOTIFYICONDATAW {
+            cbSize: u32::try_from(size_of::<NOTIFYICONDATAW>()).unwrap_or(0),
+            hWnd: self.hwnd,
+            uID: 1,
+            ..Default::default()
+        }
     }
 
     /// Adds the icon (also after an Explorer restart).
@@ -262,7 +285,14 @@ impl Tray {
             // Required so the menu closes when the user clicks elsewhere.
             let _ = SetForegroundWindow(self.hwnd);
             SetTimer(Some(self.hwnd), MENU_TIMER, MENU_TIMEOUT_MS, None);
-            let chosen = TrackPopupMenuEx(menu, (TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN).0, pt.x, pt.y, self.hwnd, None);
+            let chosen = TrackPopupMenuEx(
+                menu,
+                (TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN).0,
+                pt.x,
+                pt.y,
+                self.hwnd,
+                None,
+            );
             let _ = KillTimer(Some(self.hwnd), MENU_TIMER);
             let _ = PostMessageW(Some(self.hwnd), WM_NULL, WPARAM(0), LPARAM(0));
             let _ = DestroyMenu(menu);

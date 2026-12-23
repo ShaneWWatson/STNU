@@ -64,7 +64,11 @@ impl Drop for CtrlHandler {
 /// # Errors
 /// Config or OS failures that prevent the command from running.
 pub fn run(cli: &Cli) -> Result<()> {
-    let verbose = matches!(cli.command, Command::Detect { opts: LoopOptions { verbose: true, .. } } | Command::Run { opts: LoopOptions { verbose: true, .. }, .. });
+    let verbose = matches!(
+        cli.command,
+        Command::Detect { opts: LoopOptions { verbose: true, .. } }
+            | Command::Run { opts: LoopOptions { verbose: true, .. }, .. }
+    );
     crate::logging::init_console(verbose);
     let path = config_path(cli)?;
 
@@ -97,9 +101,11 @@ pub fn run(cli: &Cli) -> Result<()> {
     }
 }
 
-
 fn config_path(cli: &Cli) -> Result<PathBuf> {
-    cli.config_path.clone().or_else(config::default_path).ok_or_else(|| anyhow!("APPDATA is not set; pass --config PATH"))
+    cli.config_path
+        .clone()
+        .or_else(config::default_path)
+        .ok_or_else(|| anyhow!("APPDATA is not set; pass --config PATH"))
 }
 
 fn message_box(text: &str, style: MESSAGEBOX_STYLE) {
@@ -117,14 +123,20 @@ pub fn run_tray_exe(args: impl Iterator<Item = String>) -> ExitCode {
     let cli = match crate::cli::parse(args) {
         Ok(c) => c,
         Err(e) => {
-            message_box(&format!("{e}\n\nstnu.exe options: --open-held, --config PATH.\nConsole commands are in stnu-cli.exe."), MB_ICONERROR);
+            message_box(
+                &format!("{e}\n\nstnu.exe options: --open-held, --config PATH.\nConsole commands are in stnu-cli.exe."),
+                MB_ICONERROR,
+            );
             return ExitCode::from(2);
         }
     };
     let open_held = match cli.command {
         Command::Tray { open_held } => open_held,
         Command::Help => {
-            message_box("stnu.exe starts the STNU tray app.\n\nOptions:\n  --open-held   open the held-notifications window\n  --config PATH use another config file\n\nConsole commands (run, detect, probe, ...) are in stnu-cli.exe.", MB_ICONINFORMATION);
+            message_box(
+                "stnu.exe starts the STNU tray app.\n\nOptions:\n  --open-held   open the held-notifications window\n  --config PATH use another config file\n\nConsole commands (run, detect, probe, ...) are in stnu-cli.exe.",
+                MB_ICONINFORMATION,
+            );
             return ExitCode::SUCCESS;
         }
         _ => {
@@ -219,7 +231,10 @@ fn print_roots(roots: &GameRoots) {
 fn cmd_probe(path: &Path, delay: Duration) {
     let store = load_store(path);
     let c = store.config();
-    let detector = Detector::new(ExeRules::new(&c.games.include, &c.games.exclude), library::discover(&WindowsLibraryEnv, &c.games.extra_roots));
+    let detector = Detector::new(
+        ExeRules::new(&c.games.include, &c.games.exclude),
+        library::discover(&WindowsLibraryEnv, &c.games.extra_roots),
+    );
     if !delay.is_zero() {
         println!("Waiting {} s: switch to the window you want to test...", delay.as_secs());
         std::thread::sleep(delay);
@@ -231,7 +246,12 @@ fn print_eval(e: &Evaluation) {
     match &e.foreground {
         None => println!("foreground : (none)"),
         Some(f) => {
-            println!("foreground : pid {}  class {:?}{}", f.pid, f.class_name, if f.is_shell { "  [shell]" } else { "" });
+            println!(
+                "foreground : pid {}  class {:?}{}",
+                f.pid,
+                f.class_name,
+                if f.is_shell { "  [shell]" } else { "" }
+            );
             println!("exe        : {}", f.exe_path.as_deref().unwrap_or("<unreadable: elevated or protected process>"));
             println!("covers mon.: {}", f.covers_monitor);
         }
@@ -247,7 +267,9 @@ fn print_eval(e: &Evaluation) {
 fn cmd_access() -> Result<()> {
     match listener::package_family_name() {
         Some(pfn) => println!("package identity : YES ({pfn})"),
-        None => println!("package identity : NO  (register with packaging\\register-dev.ps1 for instant event-driven filtering)"),
+        None => println!(
+            "package identity : NO  (register with packaging\\register-dev.ps1 for instant event-driven filtering)"
+        ),
     }
     let status = listener::access_status()?;
     println!("notification access: {status:?}");
@@ -256,7 +278,9 @@ fn cmd_access() -> Result<()> {
         let after = listener::request_access()?;
         println!("notification access is now: {after:?}");
     } else if status == Access::Denied {
-        println!("Turn it on in Settings > Privacy & security > Notifications (\"Let apps access your notifications\").");
+        println!(
+            "Turn it on in Settings > Privacy & security > Notifications (\"Let apps access your notifications\")."
+        );
     }
     Ok(())
 }
@@ -276,7 +300,10 @@ fn startup_helper(arg: Option<&str>) -> ExitCode {
 /// Runs `stnu.exe --startup <arg>` (next to this exe) and decodes its answer.
 fn ask_tray_exe_startup(arg: &str) -> Result<Startup> {
     let exe = std::env::current_exe()?.with_file_name("stnu.exe");
-    let status = std::process::Command::new(&exe).args(["--startup", arg]).status().with_context(|| format!("running {}", exe.display()))?;
+    let status = std::process::Command::new(&exe)
+        .args(["--startup", arg])
+        .status()
+        .with_context(|| format!("running {}", exe.display()))?;
     status
         .code()
         .and_then(startup::from_exit_code)
@@ -287,14 +314,18 @@ fn cmd_startup(set: Option<bool>) -> Result<()> {
     let describe = |s: Startup| match s {
         Startup::On => "ON (STNU starts when you sign in)",
         Startup::Off => "off",
-        Startup::OffByUser => "off, turned off by you in Settings > Apps > Startup (only you can turn it back on there)",
+        Startup::OffByUser => {
+            "off, turned off by you in Settings > Apps > Startup (only you can turn it back on there)"
+        }
         Startup::ByPolicy { on: true } => "ON (set by your organization)",
         Startup::ByPolicy { on: false } => "off (set by your organization)",
         Startup::Unavailable => "unavailable (needs package identity: run packaging\\register-dev.ps1)",
     };
     match set {
         None => println!("start with Windows: {}", describe(ask_tray_exe_startup("status")?)),
-        Some(on) => println!("start with Windows is now: {}", describe(ask_tray_exe_startup(if on { "on" } else { "off" })?)),
+        Some(on) => {
+            println!("start with Windows is now: {}", describe(ask_tray_exe_startup(if on { "on" } else { "off" })?));
+        }
     }
     Ok(())
 }
@@ -308,7 +339,8 @@ fn cmd_held() {
     held.purge(store::now_ms(), store::MAX_AGE);
     println!("{}", path.display());
     let text = summary::held_list_text(held.items(), &|ms| {
-        chrono::DateTime::from_timestamp_millis(ms).map_or_default(|t| t.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string())
+        chrono::DateTime::from_timestamp_millis(ms)
+            .map_or_default(|t| t.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string())
     });
     print!("{}", text.replace("\r\n", "\n"));
 }
@@ -330,7 +362,9 @@ fn ensure_access() -> bool {
             ok
         }
         Ok(Access::Denied) => {
-            tracing::warn!("notification access is denied: Settings > Privacy & security > Notifications. Detection only");
+            tracing::warn!(
+                "notification access is denied: Settings > Privacy & security > Notifications. Detection only"
+            );
             false
         }
         Err(e) => {
@@ -344,7 +378,10 @@ fn cmd_loop(path: std::path::PathBuf, opts: LoopOptions, filter: Option<bool>) -
     let _ctrl = CtrlHandler::install()?;
 
     let filtering = filter.is_some() && ensure_access();
-    let mut engine = Engine::new(path, EngineOptions { interval: opts.interval, verbose: opts.verbose, filtering, dry_run: filter.unwrap_or(false) });
+    let mut engine = Engine::new(
+        path,
+        EngineOptions { interval: opts.interval, verbose: opts.verbose, filtering, dry_run: filter.unwrap_or(false) },
+    );
     let c = engine.config();
     tracing::info!(
         roots = engine.roots().len(),
@@ -396,7 +433,12 @@ fn print_session_summary(s: &SessionSummary) {
     if !breakdown.is_empty() {
         println!("{breakdown}");
     }
-    println!("let through: {}   errors: {}{}", s.stats.allowed, s.stats.errors, if s.dry_run { "   (dry run: nothing removed)" } else { "" });
+    println!(
+        "let through: {}   errors: {}{}",
+        s.stats.allowed,
+        s.stats.errors,
+        if s.dry_run { "   (dry run: nothing removed)" } else { "" }
+    );
     if s.suspended {
         println!("note: filtering was suspended after repeated listener errors (notifications flowed normally)");
     }

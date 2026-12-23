@@ -65,12 +65,8 @@ impl Policy {
     /// has package identity.
     #[must_use]
     pub fn new(cfg: &Config, own_aumid: Option<&str>) -> Self {
-        let lower = |v: &[String]| {
-            v.iter()
-                .map(|s| s.trim().to_lowercase())
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-        };
+        let lower =
+            |v: &[String]| v.iter().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).collect::<Vec<_>>();
         Self {
             own_aumid: own_aumid.map(str::to_lowercase),
             vip_apps: lower(&cfg.vip.apps),
@@ -184,7 +180,13 @@ mod tests {
             ("phone link", "", &["Call"], g, Decision::Allow(AllowReason::VipApp)),
             ("Your Phone", "microsoft.yourphone_8wekyb3d8bbwe!app", &[], g, Decision::Allow(AllowReason::VipApp)),
             ("Discord", "", &["SAM sent you a message"], g, Decision::Allow(AllowReason::VipKeyword)),
-            ("Mail", "", &["Appointment", "Reminder from dr. lee's office"], g, Decision::Allow(AllowReason::VipKeyword)),
+            (
+                "Mail",
+                "",
+                &["Appointment", "Reminder from dr. lee's office"],
+                g,
+                Decision::Allow(AllowReason::VipKeyword),
+            ),
             ("STNU", OWN, &["summary"], g, Decision::Allow(AllowReason::OwnApp)),
             ("<unknown>", "", &[], g, Decision::Hold),
             ("Discord", "", &["ping"], Some(SKYRIM), Decision::Allow(AllowReason::GameAllowApp)),
@@ -209,10 +211,16 @@ mod tests {
     #[test]
     fn override_exe_match_is_case_insensitive_and_name_based() {
         let p = policy();
-        assert_eq!(d(&p, "Discord", "", &[], Some(r"E:\Other\SKYRIMSE.EXE")), Decision::Allow(AllowReason::GameAllowApp));
+        assert_eq!(
+            d(&p, "Discord", "", &[], Some(r"E:\Other\SKYRIMSE.EXE")),
+            Decision::Allow(AllowReason::GameAllowApp)
+        );
         // Path override only matches that exact path.
         assert_eq!(d(&p, "Outlook", "", &[], Some(r"E:\Copy\DOOMx64.exe")), Decision::Hold);
-        assert_eq!(d(&p, "Outlook", "", &[], Some("c:/steam/steamapps/common/doom/doomx64.exe")), Decision::Allow(AllowReason::ModeAllowAll));
+        assert_eq!(
+            d(&p, "Outlook", "", &[], Some("c:/steam/steamapps/common/doom/doomx64.exe")),
+            Decision::Allow(AllowReason::ModeAllowAll)
+        );
     }
 
     #[test]

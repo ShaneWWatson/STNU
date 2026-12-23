@@ -35,7 +35,11 @@ enum Pattern {
 
 impl Pattern {
     fn parse(entry: &str) -> Self {
-        if entry.contains(['\\', '/']) { Self::Path(normalize_path(entry)) } else { Self::Name(entry.trim().to_lowercase()) }
+        if entry.contains(['\\', '/']) {
+            Self::Path(normalize_path(entry))
+        } else {
+            Self::Name(entry.trim().to_lowercase())
+        }
     }
 
     fn matches(&self, exe_path: &str) -> bool {
@@ -96,10 +100,7 @@ mod tests {
 
     #[test]
     fn name_and_path_patterns() {
-        let r = ExeRules::new(
-            &["Phasmophobia.exe".into(), r"D:\Emu\retroarch.exe".into()],
-            &["CHROME.EXE".into()],
-        );
+        let r = ExeRules::new(&["Phasmophobia.exe".into(), r"D:\Emu\retroarch.exe".into()], &["CHROME.EXE".into()]);
         assert!(r.is_included(r"C:\Steam\steamapps\common\Phasmophobia\phasmophobia.exe"));
         assert!(r.is_included("d:/emu/RetroArch.exe"));
         assert!(!r.is_included(r"C:\Other\retroarch.exe"), "path entries match that exact file only");

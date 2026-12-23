@@ -204,7 +204,13 @@ mod tests {
     use std::path::PathBuf;
 
     fn fg(exe: Option<&str>, covers: bool) -> ForegroundInfo {
-        ForegroundInfo { pid: 42, exe_path: exe.map(str::to_owned), class_name: "X".into(), is_shell: false, covers_monitor: covers }
+        ForegroundInfo {
+            pid: 42,
+            exe_path: exe.map(str::to_owned),
+            class_name: "X".into(),
+            is_shell: false,
+            covers_monitor: covers,
+        }
     }
 
     fn setup() -> (ExeRules, GameRoots) {
@@ -216,7 +222,14 @@ mod tests {
 
     #[test]
     fn scoring_table() {
-        let s = |include, library, d3d, borderless, busy, exclude| Signals { include, library, d3d_fullscreen: d3d, borderless, busy, exclude };
+        let s = |include, library, d3d, borderless, busy, exclude| Signals {
+            include,
+            library,
+            d3d_fullscreen: d3d,
+            borderless,
+            busy,
+            exclude,
+        };
         assert!(s(true, false, false, false, false, false).verdict(), "A alone");
         assert!(s(false, true, false, false, false, false).verdict(), "B alone");
         assert!(s(false, false, true, false, false, false).verdict(), "C alone");
@@ -239,7 +252,12 @@ mod tests {
     #[test]
     fn windowed_unknown_game_is_idle() {
         let (r, roots) = setup();
-        let e = evaluate(Some(&fg(Some(r"C:\Itch\game.exe"), false)), Some(NotificationState::AcceptsNotifications), &r, &roots);
+        let e = evaluate(
+            Some(&fg(Some(r"C:\Itch\game.exe"), false)),
+            Some(NotificationState::AcceptsNotifications),
+            &r,
+            &roots,
+        );
         assert_eq!(e.game, None);
     }
 

@@ -108,7 +108,14 @@ mod tests {
 
     #[test]
     fn exit_codes_round_trip() {
-        for s in [Startup::On, Startup::Off, Startup::OffByUser, Startup::ByPolicy { on: true }, Startup::ByPolicy { on: false }, Startup::Unavailable] {
+        for s in [
+            Startup::On,
+            Startup::Off,
+            Startup::OffByUser,
+            Startup::ByPolicy { on: true },
+            Startup::ByPolicy { on: false },
+            Startup::Unavailable,
+        ] {
             assert_eq!(from_exit_code(i32::from(exit_code(s))), Some(s));
         }
         assert_eq!(from_exit_code(0), None, "success without a state is not a state");

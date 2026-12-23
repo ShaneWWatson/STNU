@@ -8,17 +8,17 @@
 use anyhow::{Context, Result, bail};
 use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    COLOR_BTNFACE, CreateFontW, DEFAULT_CHARSET, DeleteObject, FONT_CLIP_PRECISION, FONT_OUTPUT_PRECISION, FONT_QUALITY,
-    FW_NORMAL, HBRUSH, HFONT,
+    COLOR_BTNFACE, CreateFontW, DEFAULT_CHARSET, DeleteObject, FONT_CLIP_PRECISION, FONT_OUTPUT_PRECISION,
+    FONT_QUALITY, FW_NORMAL, HBRUSH, HFONT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    BN_CLICKED, BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, ES_AUTOVSCROLL, ES_MULTILINE,
-    ES_READONLY, GetClientRect, GetDlgItem, HMENU, IsWindow, MoveWindow, RegisterClassW, SW_SHOW, SW_SHOWNORMAL,
-    SendMessageW, SetForegroundWindow, SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
-    WM_DESTROY, WM_SETFONT, WM_SIZE, WNDCLASSW, WS_BORDER, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE,
-    WS_VSCROLL,
+    BN_CLICKED, BS_PUSHBUTTON, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, ES_AUTOVSCROLL,
+    ES_MULTILINE, ES_READONLY, GetClientRect, GetDlgItem, HMENU, IsWindow, MoveWindow, RegisterClassW, SW_SHOW,
+    SW_SHOWNORMAL, SendMessageW, SetForegroundWindow, SetWindowTextW, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_SETFONT, WM_SIZE, WNDCLASSW, WS_BORDER, WS_CHILD, WS_OVERLAPPEDWINDOW,
+    WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -94,6 +94,7 @@ impl HeldWindow {
     ///
     /// # Errors
     /// Window creation failures.
+    #[allow(clippy::too_many_lines)]
     pub fn show(&mut self, text: &str) -> Result<()> {
         if let Some(h) = self.hwnd
             // SAFETY: validity check of a handle we created.
@@ -139,8 +140,27 @@ impl HeldWindow {
             )
             .context("CreateWindowExW (held list)")?;
             let dpi = i32::try_from(GetDpiForWindow(hwnd)).unwrap_or(96);
-            let font = CreateFontW(-(10 * dpi / 72), 0, 0, 0, FW_NORMAL.0.cast_signed(), 0, 0, 0, DEFAULT_CHARSET, FONT_OUTPUT_PRECISION::default(), FONT_CLIP_PRECISION::default(), FONT_QUALITY::default(), 0, w!("Segoe UI"));
-            let text_style = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | WINDOW_STYLE((ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL) as u32);
+            let font = CreateFontW(
+                -(10 * dpi / 72),
+                0,
+                0,
+                0,
+                FW_NORMAL.0.cast_signed(),
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET,
+                FONT_OUTPUT_PRECISION::default(),
+                FONT_CLIP_PRECISION::default(),
+                FONT_QUALITY::default(),
+                0,
+                w!("Segoe UI"),
+            );
+            let text_style = WS_CHILD
+                | WS_VISIBLE
+                | WS_BORDER
+                | WS_VSCROLL
+                | WINDOW_STYLE((ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL) as u32);
             let edit = match CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 w!("EDIT"),

@@ -58,7 +58,10 @@ pub fn summary_xml(headline: &str, breakdown: &str) -> String {
 #[must_use]
 pub fn repost_xml(app: &str, title: &str, body: &str) -> String {
     let head = if title.is_empty() { app.to_owned() } else { format!("{app}: {title}") };
-    let mut x = format!("<toast launch=\"{ARG_VIEW}\"><visual><binding template=\"ToastGeneric\"><text>{}</text>", xml_escape(&head));
+    let mut x = format!(
+        "<toast launch=\"{ARG_VIEW}\"><visual><binding template=\"ToastGeneric\"><text>{}</text>",
+        xml_escape(&head)
+    );
     if !body.is_empty() {
         let _ = write!(x, "<text>{}</text>", xml_escape(body));
     }
@@ -74,7 +77,9 @@ mod imp {
     use anyhow::{Context, Result};
     use windows::Data::Xml::Dom::XmlDocument;
     use windows::Foundation::TypedEventHandler;
-    use windows::UI::Notifications::{ToastActivatedEventArgs, ToastNotification, ToastNotificationManager, ToastNotifier};
+    use windows::UI::Notifications::{
+        ToastActivatedEventArgs, ToastNotification, ToastNotificationManager, ToastNotifier,
+    };
     use windows::core::{HSTRING, IInspectable, Interface};
 
     use super::{ARG_VIEW, REPOST_MAX, repost_xml, summary_xml};
@@ -96,7 +101,8 @@ mod imp {
         /// # Errors
         /// If Windows refuses the AUMID (e.g. no package identity).
         pub fn new(aumid: &str) -> Result<Self> {
-            let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(aumid)).context("CreateToastNotifierWithId")?;
+            let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(aumid))
+                .context("CreateToastNotifierWithId")?;
             Ok(Self { notifier, alive: Vec::new() })
         }
 
@@ -129,7 +135,10 @@ mod imp {
             }
             if items.len() > REPOST_MAX {
                 let more = items.len() - REPOST_MAX;
-                match self.show(&summary_xml(&format!("…and {more} more held notification(s)"), "Open the held list to see them all.")) {
+                match self.show(&summary_xml(
+                    &format!("…and {more} more held notification(s)"),
+                    "Open the held list to see them all.",
+                )) {
                     Ok(()) => posted_any = true,
                     Err(e) => {
                         tracing::warn!(error = %e, "could not post overflow summary toast");
@@ -137,9 +146,7 @@ mod imp {
                     }
                 }
             }
-            if !posted_any
-                && let Some(e) = last_err
-            {
+            if !posted_any && let Some(e) = last_err {
                 return Err(e);
             }
             Ok(())

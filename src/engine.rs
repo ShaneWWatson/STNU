@@ -213,7 +213,8 @@ impl Engine {
     /// Status snapshot.
     #[must_use]
     pub fn status(&self) -> Status {
-        let held_this_session = self.session.as_ref().map_or(0, |s| s.carry.held) + self.active.as_ref().map_or(0, |a| a.session.stats().held);
+        let held_this_session = self.session.as_ref().map_or(0, |s| s.carry.held)
+            + self.active.as_ref().map_or(0, |a| a.session.stats().held);
         Status {
             state: self.sm.state().label(),
             game: session_game(self.sm.state()).map(GameId::name),
@@ -357,7 +358,12 @@ impl Engine {
         match t {
             Transition::SessionStarted { .. } => {
                 self.sessions += 1;
-                self.session = Some(SessionInfo { started_ms: store::now_ms(), carry: FilterStats::default(), suspended: false, filtered: false });
+                self.session = Some(SessionInfo {
+                    started_ms: store::now_ms(),
+                    carry: FilterStats::default(),
+                    suspended: false,
+                    filtered: false,
+                });
                 out.extend(self.maybe_start_filter());
             }
             Transition::SessionEnded { game, duration, .. } => {
@@ -385,7 +391,11 @@ impl Engine {
     /// Starts a filter if a session is running, filtering is on and not paused.
     fn maybe_start_filter(&mut self) -> Vec<EngineEvent> {
         let mut out = Vec::new();
-        if self.active.is_some() || self.session.is_none() || !self.opts.filtering || self.pause.is_paused(Instant::now()) {
+        if self.active.is_some()
+            || self.session.is_none()
+            || !self.opts.filtering
+            || self.pause.is_paused(Instant::now())
+        {
             return out;
         }
         let mut src = match WinRtSource::open() {
@@ -473,7 +483,9 @@ fn session_game(state: &State) -> Option<&GameId> {
 pub fn log_event(ev: &EngineEvent, state: &str) {
     match ev {
         EngineEvent::Transition(t) => match t {
-            Transition::EnterStarted { game } => tracing::info!(state, "game in focus: {game}. Waiting out the debounce"),
+            Transition::EnterStarted { game } => {
+                tracing::info!(state, "game in focus: {game}. Waiting out the debounce");
+            }
             Transition::EnterCancelled => tracing::info!(state, "focus left before the debounce ended; no session"),
             Transition::SessionStarted { game } => tracing::info!(state, ">>> SESSION STARTED: {game}"),
             Transition::GraceStarted { game } => tracing::info!(state, "{game} lost focus; grace timer started"),
@@ -496,9 +508,13 @@ pub fn log_event(ev: &EngineEvent, state: &str) {
                 };
                 tracing::info!("let through a notification from {app} ({why})");
             }
-            FilterEvent::RemoveFailed { app, error } => tracing::warn!(error, "could not remove a notification from {app}; it stays visible"),
+            FilterEvent::RemoveFailed { app, error } => {
+                tracing::warn!(error, "could not remove a notification from {app}; it stays visible");
+            }
             FilterEvent::ListenerError { error } => tracing::warn!(error, "notification listener error"),
-            FilterEvent::Suspended => tracing::warn!("too many listener errors: filtering suspended for this session (fail open)"),
+            FilterEvent::Suspended => {
+                tracing::warn!("too many listener errors: filtering suspended for this session (fail open)");
+            }
         },
         EngineEvent::FilterStarted { existing, events, poll_ms } => {
             let mode = if *events { "event-driven" } else { "polling" };
@@ -510,7 +526,9 @@ pub fn log_event(ev: &EngineEvent, state: &str) {
             tracing::info!(game = %s.game, held, allowed = s.stats.allowed, errors = s.stats.errors, "session summary");
         }
         EngineEvent::ConfigReloaded => tracing::info!("config reloaded"),
-        EngineEvent::ConfigRejected(e) => tracing::warn!(error = %e, "config change rejected; keeping the previous settings"),
+        EngineEvent::ConfigRejected(e) => {
+            tracing::warn!(error = %e, "config change rejected; keeping the previous settings");
+        }
         EngineEvent::PauseEnded => tracing::info!("pause ended; filtering resumes for the next notification"),
     }
 }

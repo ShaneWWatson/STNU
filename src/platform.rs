@@ -149,8 +149,8 @@ pub fn is_process_alive(pid: u32) -> bool {
 /// Resolves a Windows known folder (wraps `SHGetKnownFolderPath` + `CoTaskMemFree`).
 #[cfg(windows)]
 pub(crate) fn known_folder(id: &windows::core::GUID) -> anyhow::Result<std::path::PathBuf> {
-    use std::ffi::c_void;
     use anyhow::Context;
+    use std::ffi::c_void;
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
     // SAFETY: the returned buffer is owned by us and freed with CoTaskMemFree.
@@ -164,7 +164,11 @@ pub(crate) fn known_folder(id: &windows::core::GUID) -> anyhow::Result<std::path
 
 /// Shows a modal `MessageBoxW`; returns `true` when the user clicked Yes.
 #[cfg(windows)]
-pub(crate) fn message_box(caption: &str, text: &str, style: windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE) -> bool {
+pub(crate) fn message_box(
+    caption: &str,
+    text: &str,
+    style: windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE,
+) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{IDYES, MessageBoxW};
     use windows::core::HSTRING;
     // SAFETY: modal message box with HSTRING-backed NUL-terminated UTF-16 strings.
@@ -217,7 +221,9 @@ pub mod registry {
         let mut size = 0u32;
         // SAFETY: first call queries the size; second fills a buffer of that size.
         unsafe {
-            if RegGetValueW(hive.handle(), &sk, &val, flags, None, None, Some(&raw mut size)) != ERROR_SUCCESS || size == 0 {
+            if RegGetValueW(hive.handle(), &sk, &val, flags, None, None, Some(&raw mut size)) != ERROR_SUCCESS
+                || size == 0
+            {
                 return None;
             }
             let mut buf = vec![0u16; (size as usize).div_ceil(2)];
@@ -247,7 +253,8 @@ pub mod registry {
             loop {
                 let mut name = [0u16; 256];
                 let mut len = u32::try_from(name.len()).unwrap_or(0);
-                let rc = RegEnumKeyExW(key.0, index, Some(PWSTR(name.as_mut_ptr())), &raw mut len, None, None, None, None);
+                let rc =
+                    RegEnumKeyExW(key.0, index, Some(PWSTR(name.as_mut_ptr())), &raw mut len, None, None, None, None);
                 if rc != ERROR_SUCCESS {
                     break;
                 }

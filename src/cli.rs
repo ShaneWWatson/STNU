@@ -52,18 +52,31 @@ pub struct LoopOptions {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// The tray app (`stnu.exe` with no command, or `stnu-cli tray`).
-    Tray { open_held: bool },
+    Tray {
+        open_held: bool,
+    },
     /// Detection + filtering (console).
-    Run { opts: LoopOptions, dry_run: bool },
+    Run {
+        opts: LoopOptions,
+        dry_run: bool,
+    },
     /// Detection only.
-    Detect { opts: LoopOptions },
+    Detect {
+        opts: LoopOptions,
+    },
     Access,
     /// Show or change "start with Windows" (`Some(true)` = on).
-    Startup { set: Option<bool> },
+    Startup {
+        set: Option<bool>,
+    },
     Held,
-    Probe { delay: Duration },
+    Probe {
+        delay: Duration,
+    },
     Roots,
-    Config { init: bool },
+    Config {
+        init: bool,
+    },
     Help,
 }
 
@@ -213,7 +226,8 @@ mod tests {
         parse(args.iter().copied())
     }
 
-    const DEFAULT_OPTS: LoopOptions = LoopOptions { duration: None, interval: Duration::from_millis(500), verbose: false };
+    const DEFAULT_OPTS: LoopOptions =
+        LoopOptions { duration: None, interval: Duration::from_millis(500), verbose: false };
 
     #[test]
     fn defaults() {
@@ -235,11 +249,16 @@ mod tests {
 
     #[test]
     fn options() {
-        let c = p(&["run", "--secs", "60", "--interval-ms", "250", "-v", "--dry-run", "--config", r"C:\x\c.toml"]).unwrap();
+        let c =
+            p(&["run", "--secs", "60", "--interval-ms", "250", "-v", "--dry-run", "--config", r"C:\x\c.toml"]).unwrap();
         assert_eq!(
             c.command,
             Command::Run {
-                opts: LoopOptions { duration: Some(Duration::from_secs(60)), interval: Duration::from_millis(250), verbose: true },
+                opts: LoopOptions {
+                    duration: Some(Duration::from_secs(60)),
+                    interval: Duration::from_millis(250),
+                    verbose: true
+                },
                 dry_run: true
             }
         );

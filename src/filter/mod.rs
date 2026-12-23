@@ -339,7 +339,12 @@ mod tests {
 
     impl Rig {
         fn new(events_on: bool) -> Self {
-            Self { src: Fake { events_on, ..Fake::default() }, store: HeldStore::in_memory(), pol: policy(), t0: Instant::now() }
+            Self {
+                src: Fake { events_on, ..Fake::default() },
+                store: HeldStore::in_memory(),
+                pol: policy(),
+                t0: Instant::now(),
+            }
         }
         fn step(&mut self, s: &mut FilterSession, at: Duration) -> Vec<FilterEvent> {
             s.step(&mut self.src, &self.pol, &mut self.store, None, "Doom", self.t0 + at, 1000)
@@ -458,15 +463,25 @@ mod tests {
     fn event_batch_stops_when_suspended() {
         struct AlwaysFailGet(Vec<u32>, usize);
         impl NotificationSource for AlwaysFailGet {
-            fn list_ids(&mut self) -> Result<HashSet<u32>> { Ok(HashSet::new()) }
-            fn list_new(&mut self, _: &HashSet<u32>) -> Result<(HashSet<u32>, Vec<Toast>)> { Ok((HashSet::new(), Vec::new())) }
+            fn list_ids(&mut self) -> Result<HashSet<u32>> {
+                Ok(HashSet::new())
+            }
+            fn list_new(&mut self, _: &HashSet<u32>) -> Result<(HashSet<u32>, Vec<Toast>)> {
+                Ok((HashSet::new(), Vec::new()))
+            }
             fn get(&mut self, _: u32) -> Result<Option<Toast>> {
                 self.1 += 1;
                 Err(anyhow!("persistent error"))
             }
-            fn remove(&mut self, _: u32) -> Result<()> { Ok(()) }
-            fn take_added(&mut self) -> Vec<u32> { std::mem::take(&mut self.0) }
-            fn events_supported(&self) -> bool { true }
+            fn remove(&mut self, _: u32) -> Result<()> {
+                Ok(())
+            }
+            fn take_added(&mut self) -> Vec<u32> {
+                std::mem::take(&mut self.0)
+            }
+            fn events_supported(&self) -> bool {
+                true
+            }
         }
         let mut src = AlwaysFailGet((1..=10).collect(), 0);
         let mut store = HeldStore::in_memory();

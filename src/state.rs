@@ -52,11 +52,21 @@ impl Timings {
 pub enum State {
     Idle,
     /// Game in foreground, waiting out the debounce.
-    Entering { game: GameId, since: Duration },
+    Entering {
+        game: GameId,
+        since: Duration,
+    },
     /// Session active; non-VIP notifications are held.
-    Gaming { game: GameId, started: Duration },
+    Gaming {
+        game: GameId,
+        started: Duration,
+    },
     /// Session active but the game lost focus; ends when `left + grace` passes.
-    Grace { game: GameId, started: Duration, left: Duration },
+    Grace {
+        game: GameId,
+        started: Duration,
+        left: Duration,
+    },
 }
 
 impl State {
@@ -260,7 +270,9 @@ impl StateMachine {
 
     fn end_if_session(&self, now: Duration, reason: EndReason) -> Option<Transition> {
         match &self.state {
-            State::Gaming { game, started } | State::Grace { game, started, .. } => Some(ended(game, reason, now, *started)),
+            State::Gaming { game, started } | State::Grace { game, started, .. } => {
+                Some(ended(game, reason, now, *started))
+            }
             _ => None,
         }
     }

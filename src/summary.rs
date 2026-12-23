@@ -67,7 +67,8 @@ fn format_minutes(d: Duration) -> String {
 #[must_use]
 pub fn held_list_text(items: &[HeldNotification], fmt_time: &dyn Fn(i64) -> String) -> String {
     if items.is_empty() {
-        return "Nothing held right now.\r\n\r\nNotifications held during a game appear here (kept for 24 hours).".to_owned();
+        return "Nothing held right now.\r\n\r\nNotifications held during a game appear here (kept for 24 hours)."
+            .to_owned();
     }
     let mut out = format!("{} held notification(s), newest first:\r\n", items.len());
     for i in items.iter().rev() {
@@ -93,7 +94,8 @@ mod tests {
         assert_eq!(status_line(&g), "Gaming: Doom.exe – 4 held");
         let p = StatusInfo { paused_for: Some(Duration::from_hours(1)), ..StatusInfo::default() };
         assert_eq!(status_line(&p), "Paused (1h 0m left)");
-        let pg = StatusInfo { game: Some("Doom.exe"), paused_for: Some(Duration::from_secs(61)), ..StatusInfo::default() };
+        let pg =
+            StatusInfo { game: Some("Doom.exe"), paused_for: Some(Duration::from_secs(61)), ..StatusInfo::default() };
         assert_eq!(status_line(&pg), "Paused (2m left) – gaming: Doom.exe");
         let w = StatusInfo { warning: Some("notification access denied"), ..StatusInfo::default() };
         assert_eq!(status_line(&w), "Idle – ⚠ notification access denied");

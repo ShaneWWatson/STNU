@@ -79,7 +79,11 @@ impl GameRoots {
     #[must_use]
     pub fn contains(&self, exe_path: &str) -> bool {
         let exe = normalize_path(exe_path);
-        self.roots.iter().any(|r| exe.len() > r.normalized.len() && exe.starts_with(&r.normalized) && exe.as_bytes()[r.normalized.len()] == b'\\')
+        self.roots.iter().any(|r| {
+            exe.len() > r.normalized.len()
+                && exe.starts_with(&r.normalized)
+                && exe.as_bytes()[r.normalized.len()] == b'\\'
+        })
     }
 
     /// All roots.
@@ -114,9 +118,13 @@ pub fn discover(env: &dyn LibraryEnv, extra_roots: &[PathBuf]) -> GameRoots {
             match env.read_to_string(&vdf) {
                 Ok(text) => match parse_libraryfolders(&text) {
                     Ok(paths) => libraries.extend(paths),
-                    Err(e) => tracing::warn!(file = %vdf.display(), error = %e, "malformed libraryfolders.vdf; using Steam folder only"),
+                    Err(e) => {
+                        tracing::warn!(file = %vdf.display(), error = %e, "malformed libraryfolders.vdf; using Steam folder only");
+                    }
                 },
-                Err(e) => tracing::warn!(file = %vdf.display(), error = %e, "cannot read libraryfolders.vdf; using Steam folder only"),
+                Err(e) => {
+                    tracing::warn!(file = %vdf.display(), error = %e, "cannot read libraryfolders.vdf; using Steam folder only");
+                }
             }
             for lib in libraries {
                 roots.add(Source::Steam, lib.join("steamapps").join("common"));
@@ -280,10 +288,8 @@ fn parse_vdf(text: &str) -> Result<Vec<(String, Vdf)>, String> {
 /// A message if the text is not valid VDF or has no `libraryfolders` block.
 pub fn parse_libraryfolders(text: &str) -> Result<Vec<PathBuf>, String> {
     let root = parse_vdf(text)?;
-    let folders = root
-        .iter()
-        .find(|(k, _)| k.eq_ignore_ascii_case("libraryfolders"))
-        .ok_or("no \"libraryfolders\" block")?;
+    let folders =
+        root.iter().find(|(k, _)| k.eq_ignore_ascii_case("libraryfolders")).ok_or("no \"libraryfolders\" block")?;
     let Vdf::Block(entries) = &folders.1 else {
         return Err("\"libraryfolders\" is not a block".into());
     };
@@ -327,8 +333,12 @@ pub struct WindowsLibraryEnv;
 impl LibraryEnv for WindowsLibraryEnv {
     fn steam_path(&self) -> Option<PathBuf> {
         // Steam stores this with forward slashes ("c:/program files (x86)/steam").
-        crate::platform::registry::read_string(crate::platform::registry::Hive::CurrentUser, r"Software\Valve\Steam", "SteamPath")
-            .map(|p| PathBuf::from(p.replace('/', "\\")))
+        crate::platform::registry::read_string(
+            crate::platform::registry::Hive::CurrentUser,
+            r"Software\Valve\Steam",
+            "SteamPath",
+        )
+        .map(|p| PathBuf::from(p.replace('/', "\\")))
     }
 
     fn gog_game_paths(&self) -> Vec<PathBuf> {

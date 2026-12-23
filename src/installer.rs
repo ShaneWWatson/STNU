@@ -42,14 +42,15 @@ use windows::Foundation::{AsyncStatus, Uri};
 use windows::Management::Deployment::{AddPackageOptions, DeploymentProgress, DeploymentResult, PackageManager};
 use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, HANDLE, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::Security::Cryptography::{
-    CERT_FIND_EXISTING, CERT_OPEN_STORE_FLAGS, CERT_QUERY_ENCODING_TYPE, CERT_STORE_ADD_REPLACE_EXISTING, CERT_STORE_PROV_SYSTEM_W,
-    CERT_STORE_READONLY_FLAG, CERT_SYSTEM_STORE_LOCAL_MACHINE, CertAddEncodedCertificateToStore, CertCloseStore, CertCreateCertificateContext,
-    CertFindCertificateInStore, CertFreeCertificateContext, CertOpenStore, HCERTSTORE, X509_ASN_ENCODING,
+    CERT_FIND_EXISTING, CERT_OPEN_STORE_FLAGS, CERT_QUERY_ENCODING_TYPE, CERT_STORE_ADD_REPLACE_EXISTING,
+    CERT_STORE_PROV_SYSTEM_W, CERT_STORE_READONLY_FLAG, CERT_SYSTEM_STORE_LOCAL_MACHINE,
+    CertAddEncodedCertificateToStore, CertCloseStore, CertCreateCertificateContext, CertFindCertificateInStore,
+    CertFreeCertificateContext, CertOpenStore, HCERTSTORE, X509_ASN_ENCODING,
 };
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteTreeW,
-    RegOpenKeyExW, RegSetValueExW,
+    HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
+    RegCreateKeyExW, RegDeleteTreeW, RegOpenKeyExW, RegSetValueExW,
 };
 use windows::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::Shell::{
@@ -57,8 +58,8 @@ use windows::Win32::UI::Shell::{
     ShellExecuteExW, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetWindowThreadProcessId, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO,
-    MESSAGEBOX_STYLE, PostMessageW, SW_HIDE, WM_CLOSE,
+    FindWindowW, GetWindowThreadProcessId, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION,
+    MB_ICONWARNING, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, PostMessageW, SW_HIDE, WM_CLOSE,
 };
 use windows::core::{HSTRING, Interface, PCWSTR, w};
 
@@ -151,7 +152,12 @@ pub fn setup_main(args: impl Iterator<Item = String>) -> ExitCode {
         Some("--uninstall") => uninstall_main(),
         Some("--trust-cert") => trust_cert_main(),
         Some(other) => {
-            message(&format!("Unknown option {other:?}.\n\nRun it without options to install STNU, or with --uninstall to remove it."), MB_OK | MB_ICONERROR);
+            message(
+                &format!(
+                    "Unknown option {other:?}.\n\nRun it without options to install STNU, or with --uninstall to remove it."
+                ),
+                MB_OK | MB_ICONERROR,
+            );
             ExitCode::from(2)
         }
     }
@@ -204,7 +210,11 @@ fn message(text: &str, style: MESSAGEBOX_STYLE) -> bool {
 }
 
 fn shortcut_paths() -> Vec<PathBuf> {
-    [FOLDERID_Programs, FOLDERID_Desktop].iter().filter_map(|id| known_folder(id).ok()).map(|d| d.join("STNU.lnk")).collect()
+    [FOLDERID_Programs, FOLDERID_Desktop]
+        .iter()
+        .filter_map(|id| known_folder(id).ok())
+        .map(|d| d.join("STNU.lnk"))
+        .collect()
 }
 
 /// Asks a running STNU tray to quit and waits up to 10 s for it to exit.
@@ -231,10 +241,15 @@ fn stop_running_tray() {
 }
 
 fn create_shortcut(lnk: &Path, target: &Path) -> Result<()> {
-    let (t, dir, l) = (HSTRING::from(target.as_os_str()), HSTRING::from(target.parent().unwrap_or(target).as_os_str()), HSTRING::from(lnk.as_os_str()));
+    let (t, dir, l) = (
+        HSTRING::from(target.as_os_str()),
+        HSTRING::from(target.parent().unwrap_or(target).as_os_str()),
+        HSTRING::from(lnk.as_os_str()),
+    );
     // SAFETY: COM is initialised (STA) by the caller; HSTRINGs are NUL-terminated.
     unsafe {
-        let shell_link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).context("creating a ShellLink")?;
+        let shell_link: IShellLinkW =
+            CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).context("creating a ShellLink")?;
         shell_link.SetPath(&t)?;
         shell_link.SetWorkingDirectory(&dir)?;
         shell_link.SetIconLocation(&t, 0)?;
@@ -258,26 +273,43 @@ impl Key {
     fn create(path: &str) -> Result<Self> {
         let mut key = HKEY::default();
         // SAFETY: valid out pointer and NUL-terminated name.
-        unsafe { RegCreateKeyExW(HKEY_CURRENT_USER, &HSTRING::from(path), None, None, REG_OPTION_NON_VOLATILE, KEY_WRITE, None, &raw mut key, None) }
-            .ok()
-            .with_context(|| format!("creating HKCU\\{path}"))?;
+        unsafe {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                &HSTRING::from(path),
+                None,
+                None,
+                REG_OPTION_NON_VOLATILE,
+                KEY_WRITE,
+                None,
+                &raw mut key,
+                None,
+            )
+        }
+        .ok()
+        .with_context(|| format!("creating HKCU\\{path}"))?;
         Ok(Self(key))
     }
     fn set_str(&self, name: &str, value: &str) -> Result<()> {
         let bytes: Vec<u8> = value.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect();
         // SAFETY: REG_SZ data including its NUL terminator.
-        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, REG_SZ, Some(&bytes)) }.ok().with_context(|| format!("writing {name}"))
+        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, REG_SZ, Some(&bytes)) }
+            .ok()
+            .with_context(|| format!("writing {name}"))
     }
     fn set_dword(&self, name: &str, value: u32) -> Result<()> {
         // SAFETY: REG_DWORD data, 4 bytes.
-        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, REG_DWORD, Some(&value.to_le_bytes())) }.ok().with_context(|| format!("writing {name}"))
+        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, REG_DWORD, Some(&value.to_le_bytes())) }
+            .ok()
+            .with_context(|| format!("writing {name}"))
     }
 }
 
 fn uninstall_entry_exists() -> bool {
     let mut key = HKEY::default();
     // SAFETY: read-only open; the key is closed by `Key`.
-    let ok = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(UNINSTALL_KEY), None, KEY_READ, &raw mut key) }.is_ok();
+    let ok = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(UNINSTALL_KEY), None, KEY_READ, &raw mut key) }
+        .is_ok();
     if ok {
         drop(Key(key));
     }
@@ -322,7 +354,13 @@ fn open_machine_trusted_people(read_only: bool) -> Result<Store> {
     }
     // SAFETY: system-store provider with a NUL-terminated static store name.
     let h = unsafe {
-        CertOpenStore(CERT_STORE_PROV_SYSTEM_W, CERT_QUERY_ENCODING_TYPE(0), None, CERT_OPEN_STORE_FLAGS(flags), Some(w!("TrustedPeople").as_ptr().cast()))
+        CertOpenStore(
+            CERT_STORE_PROV_SYSTEM_W,
+            CERT_QUERY_ENCODING_TYPE(0),
+            None,
+            CERT_OPEN_STORE_FLAGS(flags),
+            Some(w!("TrustedPeople").as_ptr().cast()),
+        )
     }
     .context("opening LocalMachine\\TrustedPeople")?;
     Ok(Store(h))
@@ -337,7 +375,14 @@ fn cert_is_trusted(der: &[u8]) -> bool {
         if ctx.is_null() {
             return false;
         }
-        let found = CertFindCertificateInStore(store.0, X509_ASN_ENCODING, 0, CERT_FIND_EXISTING, Some(ctx as *const c_void), None);
+        let found = CertFindCertificateInStore(
+            store.0,
+            X509_ASN_ENCODING,
+            0,
+            CERT_FIND_EXISTING,
+            Some(ctx as *const c_void),
+            None,
+        );
         let trusted = !found.is_null();
         if trusted {
             let _ = CertFreeCertificateContext(Some(found));
@@ -354,7 +399,16 @@ fn trust_cert_main() -> ExitCode {
     let Some(der) = TRUST_CERT else { return ExitCode::from(2) };
     let result = open_machine_trusted_people(false).and_then(|store| {
         // SAFETY: DER bytes of an X.509 certificate.
-        unsafe { CertAddEncodedCertificateToStore(Some(store.0), X509_ASN_ENCODING, der, CERT_STORE_ADD_REPLACE_EXISTING, None) }.context("adding the certificate")
+        unsafe {
+            CertAddEncodedCertificateToStore(
+                Some(store.0),
+                X509_ASN_ENCODING,
+                der,
+                CERT_STORE_ADD_REPLACE_EXISTING,
+                None,
+            )
+        }
+        .context("adding the certificate")
     });
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -440,7 +494,10 @@ fn add_package(pm: &PackageManager, msix: &Path, dir: &Path) -> Result<()> {
     let opts = AddPackageOptions::new()?;
     opts.SetExternalLocationUri(&Uri::CreateUri(&HSTRING::from(file_uri(dir)))?)?;
     opts.SetForceUpdateFromAnyVersion(true)?;
-    finish(&pm.AddPackageByUriAsync(&Uri::CreateUri(&HSTRING::from(file_uri(msix)))?, &opts)?, "Registering STNU with Windows")
+    finish(
+        &pm.AddPackageByUriAsync(&Uri::CreateUri(&HSTRING::from(file_uri(msix)))?, &opts)?,
+        "Registering STNU with Windows",
+    )
 }
 
 /// Registers the identity package for `dir`. A same-version package registered
@@ -477,7 +534,9 @@ fn install_main() -> ExitCode {
 
 /// Returns `Ok(false)` if the user said no.
 fn install() -> Result<bool> {
-    let (Some(exe_bytes), Some(msix_bytes)) = (STNU_EXE, IDENTITY_MSIX) else { bail!("this build has no installer payload") };
+    let (Some(exe_bytes), Some(msix_bytes)) = (STNU_EXE, IDENTITY_MSIX) else {
+        bail!("this build has no installer payload")
+    };
     let dir = install_dir().ok_or_else(|| anyhow!("LOCALAPPDATA is not set"))?;
     let target = dir.join("stnu.exe");
     let upgrading = target.exists() || uninstall_entry_exists();
@@ -539,7 +598,10 @@ fn install() -> Result<bool> {
     write_uninstall_entry(&target, &dir.join(UNINSTALLER), &dir)?;
     tracing::info!(dir = %dir.display(), version = VERSION, "installed");
 
-    std::process::Command::new(&target).current_dir(&dir).spawn().with_context(|| format!("starting {}", target.display()))?;
+    std::process::Command::new(&target)
+        .current_dir(&dir)
+        .spawn()
+        .with_context(|| format!("starting {}", target.display()))?;
     Ok(true)
 }
 
@@ -571,7 +633,8 @@ fn uninstall_main() -> ExitCode {
             std::io::copy(&mut src, &mut dst)?;
             Ok(())
         })();
-        let started = copied.is_ok() && std::process::Command::new(&tmp).arg("--uninstall").current_dir(&temp_dir).spawn().is_ok();
+        let started = copied.is_ok()
+            && std::process::Command::new(&tmp).arg("--uninstall").current_dir(&temp_dir).spawn().is_ok();
         if started {
             return ExitCode::SUCCESS;
         }
@@ -603,13 +666,17 @@ fn uninstall() -> Result<bool> {
         .filter_map(|(var, sub)| std::env::var_os(var).map(|d| PathBuf::from(d).join(sub)))
         .filter(|d| d.exists())
         .collect();
-    let remove_data = !data_dirs.is_empty() && {
-        let list: Vec<String> = data_dirs.iter().map(|d| format!("    {}", d.display())).collect();
-        message(
-            &format!("Also delete your STNU settings, saved held notifications and logs?\n\n{}\n\nChoose No to keep them for a later reinstall.", list.join("\n")),
-            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
-        )
-    };
+    let remove_data = !data_dirs.is_empty()
+        && {
+            let list: Vec<String> = data_dirs.iter().map(|d| format!("    {}", d.display())).collect();
+            message(
+                &format!(
+                    "Also delete your STNU settings, saved held notifications and logs?\n\n{}\n\nChoose No to keep them for a later reinstall.",
+                    list.join("\n")
+                ),
+                MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+            )
+        };
 
     stop_running_tray();
     // Remove the identity package first so that if it fails (e.g. a process

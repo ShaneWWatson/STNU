@@ -12,7 +12,8 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic,
+    GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowRect, GetWindowThreadProcessId,
+    IsIconic,
 };
 use windows::core::PWSTR;
 
@@ -37,7 +38,8 @@ pub fn query() -> Option<ForegroundInfo> {
     }
     let class_name = class_name(hwnd);
     // SAFETY: plain queries.
-    let is_shell = unsafe { hwnd == GetShellWindow() || hwnd == GetDesktopWindow() } || SHELL_CLASSES.contains(&class_name.as_str());
+    let is_shell = unsafe { hwnd == GetShellWindow() || hwnd == GetDesktopWindow() }
+        || SHELL_CLASSES.contains(&class_name.as_str());
     Some(ForegroundInfo { pid, exe_path: exe_path(pid), class_name, is_shell, covers_monitor: covers_monitor(hwnd) })
 }
 

@@ -25,7 +25,8 @@ mod imp {
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::Shell::{FOLDERID_System, ShellExecuteW};
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, PostMessageW, SW_SHOWNORMAL,
+        FindWindowW, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, PostMessageW,
+        SW_SHOWNORMAL,
     };
     use windows::core::{HSTRING, w};
 
@@ -174,7 +175,8 @@ mod imp {
             let args = format!("\"{p}\"");
             // SAFETY: ShellExecuteW with HSTRING-backed NUL-terminated strings.
             unsafe {
-                let _ = ShellExecuteW(None, w!("open"), &HSTRING::from(notepad), &HSTRING::from(args), None, SW_SHOWNORMAL);
+                let _ =
+                    ShellExecuteW(None, w!("open"), &HSTRING::from(notepad), &HSTRING::from(args), None, SW_SHOWNORMAL);
             }
         }
     }
@@ -193,7 +195,9 @@ mod imp {
                 item.checked = on;
                 item = item.disabled();
             }
-            Startup::Unavailable => item = MenuItem::new(ID_STARTUP, "Start with Windows (needs package identity)").disabled(),
+            Startup::Unavailable => {
+                item = MenuItem::new(ID_STARTUP, "Start with Windows (needs package identity)").disabled();
+            }
         }
         item
     }
@@ -209,7 +213,12 @@ mod imp {
                 let want = current != Startup::On;
                 match startup::set(want) {
                     Ok(Startup::On) => tray.balloon("STNU", "STNU will start when you sign in.", false, false),
-                    Ok(Startup::OffByUser) => tray.balloon("STNU", "Windows says startup was turned off by you; change it in Settings > Apps > Startup.", true, false),
+                    Ok(Startup::OffByUser) => tray.balloon(
+                        "STNU",
+                        "Windows says startup was turned off by you; change it in Settings > Apps > Startup.",
+                        true,
+                        false,
+                    ),
                     Ok(_) => tray.balloon("STNU", "STNU won't start automatically.", false, false),
                     Err(e) => tray.balloon("STNU could not change startup", &format!("{e:#}"), true, false),
                 }
@@ -233,9 +242,11 @@ mod imp {
 
     impl App {
         fn warning(&self) -> Option<String> {
-            self.access_warning
-                .clone()
-                .or_else(|| self.engine.config_error().map(|_| "the config file has an error (using the last good settings)".to_owned()))
+            self.access_warning.clone().or_else(|| {
+                self.engine
+                    .config_error()
+                    .map(|_| "the config file has an error (using the last good settings)".to_owned())
+            })
         }
 
         fn status_text(&self) -> String {
@@ -276,7 +287,12 @@ mod imp {
             if let Some(msg) = &w
                 && w != self.warned
             {
-                self.tray.balloon("STNU needs attention", &format!("{msg}. Click the tray icon for the fix."), true, false);
+                self.tray.balloon(
+                    "STNU needs attention",
+                    &format!("{msg}. Click the tray icon for the fix."),
+                    true,
+                    false,
+                );
             }
             self.warned = w;
         }
@@ -315,7 +331,11 @@ mod imp {
                 m.push(Some(MenuItem::new(ID_FIX, "Fix: the config file has an error – open it…")));
             }
             m.push(None);
-            let pause = if paused { MenuItem::new(ID_PAUSE, "Resume filtering") } else { MenuItem::new(ID_PAUSE, "Pause filtering for 1 hour") };
+            let pause = if paused {
+                MenuItem::new(ID_PAUSE, "Resume filtering")
+            } else {
+                MenuItem::new(ID_PAUSE, "Pause filtering for 1 hour")
+            };
             m.push(Some(if self.filtering_possible { pause } else { pause.disabled() }));
             if let Some(a) = &app {
                 m.push(Some(MenuItem::new(ID_ADD_GAME, format!("Add \"{a}\" to games"))));
@@ -374,15 +394,25 @@ mod imp {
                 }
                 ID_FIX | ID_CONFIG => open_config(self.engine.config_path()),
                 ID_PAUSE => {
-                    let evs = if self.engine.status().paused_for.is_some() { self.engine.resume() } else { self.engine.pause_for(DEFAULT_PAUSE) };
+                    let evs = if self.engine.status().paused_for.is_some() {
+                        self.engine.resume()
+                    } else {
+                        self.engine.pause_for(DEFAULT_PAUSE)
+                    };
                     self.on_events(evs);
                 }
                 ID_ADD_GAME | ID_EXCLUDE => {
                     if let Some(exe) = self.engine.last_app().map(|p| file_name(p).to_owned()) {
-                        let (list, done) = if id == ID_ADD_GAME { (GameList::Include, "now counts as a game") } else { (GameList::Exclude, "will never count as a game") };
+                        let (list, done) = if id == ID_ADD_GAME {
+                            (GameList::Include, "now counts as a game")
+                        } else {
+                            (GameList::Exclude, "will never count as a game")
+                        };
                         match config_edit::add_exe_to_file(self.engine.config_path(), list, &exe) {
                             Ok(()) => self.tray.balloon("STNU", &format!("{exe} {done}."), false, false),
-                            Err(e) => self.tray.balloon("STNU could not change the config", &format!("{e:#}"), true, false),
+                            Err(e) => {
+                                self.tray.balloon("STNU could not change the config", &format!("{e:#}"), true, false);
+                            }
                         }
                     }
                 }
@@ -406,7 +436,12 @@ mod imp {
                 }
                 ID_RESCAN => {
                     self.engine.rescan();
-                    self.tray.balloon("STNU", &format!("Found {} game folder(s).", self.engine.roots().len()), false, false);
+                    self.tray.balloon(
+                        "STNU",
+                        &format!("Found {} game folder(s).", self.engine.roots().len()),
+                        false,
+                        false,
+                    );
                 }
                 _ => {}
             }
@@ -435,14 +470,21 @@ mod imp {
                 SummaryMode::None => {}
                 SummaryMode::Toast => {
                     let (headline, breakdown) = summary::summary_text(&s.game, s.played, &s.counts);
-                    let posted = self.notifier.as_mut().is_some_and(|n| n.summary(&headline, &breakdown).map_err(|e| tracing::warn!(error = %e, "summary toast failed")).is_ok());
+                    let posted = self.notifier.as_mut().is_some_and(|n| {
+                        n.summary(&headline, &breakdown)
+                            .map_err(|e| tracing::warn!(error = %e, "summary toast failed"))
+                            .is_ok()
+                    });
                     if !posted {
                         self.tray.balloon(&headline, &breakdown, false, true);
                     }
                 }
                 SummaryMode::Repost => {
-                    let items: Vec<_> = self.engine.held().items().iter().filter(|i| i.held_at_ms >= s.since_ms).collect();
-                    let posted = self.notifier.as_mut().is_some_and(|n| n.repost(&items).map_err(|e| tracing::warn!(error = %e, "repost failed")).is_ok());
+                    let items: Vec<_> =
+                        self.engine.held().items().iter().filter(|i| i.held_at_ms >= s.since_ms).collect();
+                    let posted = self.notifier.as_mut().is_some_and(|n| {
+                        n.repost(&items).map_err(|e| tracing::warn!(error = %e, "repost failed")).is_ok()
+                    });
                     if !posted {
                         let (headline, breakdown) = summary::summary_text(&s.game, s.played, &s.counts);
                         self.tray.balloon(&headline, &breakdown, false, true);
@@ -462,14 +504,24 @@ mod imp {
             return Ok(());
         };
         let (filtering_possible, access_warning) = first_run(&config_path);
-        let engine = Engine::new(config_path, EngineOptions { interval: Duration::from_millis(500), verbose: false, filtering: filtering_possible, dry_run: false });
+        let engine = Engine::new(
+            config_path,
+            EngineOptions {
+                interval: Duration::from_millis(500),
+                verbose: false,
+                filtering: filtering_possible,
+                dry_run: false,
+            },
+        );
         tracing::info!(
             roots = engine.roots().len(),
             filtering = filtering_possible,
             identity = engine.has_identity(),
             "STNU tray running"
         );
-        let notifier = engine.own_aumid().and_then(|a| Notifier::new(a).map_err(|e| tracing::warn!(error = %e, "toasts unavailable; using balloons")).ok());
+        let notifier = engine.own_aumid().and_then(|a| {
+            Notifier::new(a).map_err(|e| tracing::warn!(error = %e, "toasts unavailable; using balloons")).ok()
+        });
         let icons = IconSet::new()?;
         let tray = Tray::new(icons.get(IconKind::Idle), "STNU")?;
         let mut app = App {
