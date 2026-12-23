@@ -9,20 +9,12 @@ Thank you for contributing to STNU!
 - Visual Studio C++ Build Tools
 - Windows SDK 10.0.26100+ (for `makeappx.exe` and `signtool.exe`, only needed when packaging)
 
-If Rust or MSVC are installed in non-standard locations, you can dot-source
-`.\dev-env.ps1` (passing `-RustRoot` and `-VcVars` as needed).
-
 ## Checks to Run Before Opening a PR
 
 ```powershell
 cargo test
 cargo clippy --all-targets -- -D warnings -W clippy::pedantic
 $env:RUSTDOCFLAGS = '-D warnings'; cargo doc --no-deps
-
-Push-Location spike
-cargo test
-cargo clippy --all-targets -- -D warnings -W clippy::pedantic
-Pop-Location
 ```
 
 ## Coding Conventions

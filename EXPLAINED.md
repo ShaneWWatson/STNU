@@ -100,9 +100,10 @@ from PowerShell, so it can never eat your real messages by accident.
 - **Still unknown:** whether deleting the toast also makes the pop-up on
   screen disappear. A human has to watch for that.
 
-The full numbers are in `NOTES.md`.
+The full Phase 0 measurements and engineering log are archived at git tag
+`archive/phase-0-spike`.
 
-## How the code is organized (`spike/src/`)
+## How the Phase 0 spike was organized (archived at `archive/phase-0-spike`)
 
 - **`main.rs`**: the "front desk". Reads your command and runs the matching function.
   The `watch`/`hush` loop lives here: take a "baseline" list of toasts that
@@ -122,11 +123,6 @@ The full numbers are in `NOTES.md`.
   a toast, and computing min/avg/max timings. Because it has no Windows code,
   it's covered by **unit tests** (small automatic checks) that run with
   `cargo test`.
-- **`dev-env.ps1`** (repo root): Rust and the Microsoft C++ tools are installed on
-  drive D:, where Rust can't find the linker on its own. Running
-  `. D:\STNU\dev-env.ps1` (with the leading dot) tells this PowerShell window
-  where everything is before you build (pass `-VcVars` / `-RustRoot` if yours
-  live elsewhere).
 - **`build.rs`**: runs *before* compiling. It tells the Microsoft linker
   (the tool that glues compiled code into an `.exe`) to staple the identity
   note (`stnu-spike.exe.manifest`) inside the exe.

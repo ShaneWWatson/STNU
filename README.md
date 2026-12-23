@@ -10,9 +10,8 @@ shows a summary of what you missed when the game ends.
 > `stnu-setup.exe` is the installer/uninstaller. `packaging\build-package.ps1`
 > produces `dist\STNU-Setup-<version>.exe`: users double-click it and STNU is
 > installed, with its own icon, Start menu and desktop shortcuts and a
-> Settings > Apps entry; no PowerShell needed. See [`NOTES.md`](NOTES.md) for
-> results and decisions. See [`EXPLAINED.md`](EXPLAINED.md) for a plain-English
-> walkthrough of how the codebase works.
+> Settings > Apps entry; no PowerShell needed. See [`EXPLAINED.md`](EXPLAINED.md)
+> for a plain-English walkthrough of how the codebase works.
 
 ## Installing (users)
 
@@ -32,7 +31,6 @@ menu. Your settings (`%APPDATA%\STNU`) are kept unless you choose to delete them
 ```
 STNU/
   README.md        this file
-  NOTES.md         running log: decisions, surprises, spec corrections, Phase 0 results
   EXPLAINED.md     plain-English walkthrough of how everything works
   LICENSE          GNU GPL v3 (the licence STNU is released under)
   THIRD-PARTY-NOTICES.md  licences of the crates STNU uses
@@ -84,11 +82,6 @@ STNU/
     common.ps1        shared helpers (SDK tools, cert, pack, sign)
     register-dev.ps1  dev loop: build, sign, register against target\release
     build-package.ps1 signed release: dist\STNU-Setup-<version>.exe
-  spike/           Phase 0: throwaway proof of UserNotificationListener access
-    Cargo.toml
-    build.rs       embeds the identity manifest into the exe
-    src/           main.rs, listener.rs, apartment.rs, logic.rs
-    packaging/     sparse package manifest + register/unregister/test-toast scripts
 ```
 
 ## Prerequisites
@@ -101,8 +94,6 @@ STNU/
 ## Quick start
 
 ```powershell
-# Optional, if Rust/MSVC are in custom locations (see dev-env.ps1 parameters):
-# . .\dev-env.ps1
 cargo test
 powershell -ExecutionPolicy Bypass -File .\packaging\register-dev.ps1   # build + identity
 .\target\release\stnu.exe                # the tray app (first run shows a welcome)
@@ -126,32 +117,15 @@ Don't run the setup on a machine where `register-dev.ps1` registered the
 package: both use the same package name, and setup replaces the dev
 registration (and vice versa).
 
-## Phase 0 quick start
-
-```powershell
-# Optional: . .\dev-env.ps1
-Push-Location spike
-cargo test                                                     # unit tests (no Windows APIs)
-powershell -ExecutionPolicy Bypass -File .\packaging\register-dev.ps1   # build + sign + register
-.\target\release\stnu-spike.exe info
-.\target\release\stnu-spike.exe access
-.\target\release\stnu-spike.exe watch --secs 60
-# in a second window:
-powershell -File .\packaging\send-test-toast.ps1 -Count 5 -IntervalSeconds 4
-Pop-Location
-```
-
-See [`spike/packaging/README.md`](spike/packaging/README.md) for what registration
-changes on your machine and how to undo it.
-
 ## Documentation & Governance
 
 - [EXPLAINED.md](EXPLAINED.md) — plain-English walkthrough of the architecture
-- [NOTES.md](NOTES.md) — engineering log, measurements, and design decisions
 - [SECURITY.md](SECURITY.md) — security reporting, privacy guarantees, and signing notes
 - [CONTRIBUTING.md](CONTRIBUTING.md) — building, testing, and contribution guidelines
 - [CHANGELOG.md](CHANGELOG.md) — release history
 - [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) — dependency licences
+
+*(The historical Phase 0 spike and engineering log are preserved at git tag `archive/phase-0-spike`.)*
 
 ## License
 

@@ -11,4 +11,3 @@
   - `cargo test`
   - `cargo clippy --all-targets -- -D warnings -W clippy::pedantic`
   - `$env:RUSTDOCFLAGS='-D warnings'; cargo doc --no-deps`
-  - `Push-Location spike; cargo test; cargo clippy --all-targets -- -D warnings -W clippy::pedantic; Pop-Location`

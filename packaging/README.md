@@ -3,7 +3,7 @@
 These files give `stnu.exe` a **package identity** without moving it: a "sparse
 package" (packaging with external location) whose manifest points at
 `target\release` (dev) or `%LOCALAPPDATA%\Programs\STNU` (installed). Identity unlocks the `NotificationChanged` event, so
-STNU removes held toasts in ~0.45 s instead of ~1 s by polling (see NOTES.md).
+STNU removes held toasts in ~0.45 s instead of ~1 s by polling.
 STNU still works without it (polling fallback).
 
 | File | Purpose |
@@ -17,13 +17,12 @@ STNU still works without it (polling fallback).
 The `<msix>` element in `../app.manifest` (embedded into the exe by `build.rs`)
 must match `Identity/@Name`, `Identity/@Publisher` and `Application/@Id` here.
 
-The dev cert is shared with the Phase 0 spike and is already trusted on this PC
-(`CurrentUser\TrustedPeople` and `LocalMachine\TrustedPeople`), so re-running
-`register-dev.ps1` needs no UAC prompt. On a fresh PC it asks once.
+The dev cert is trusted on this PC (`CurrentUser\TrustedPeople` and
+`LocalMachine\TrustedPeople`), so re-running `register-dev.ps1` needs no UAC
+prompt once trusted. On a fresh PC it asks once (Windows requires machine-store
+trust for sparse-package certificates).
 
 ```powershell
-# Optional, if Rust/MSVC are in custom locations:
-# . .\dev-env.ps1
 powershell -ExecutionPolicy Bypass -File .\packaging\register-dev.ps1
 .\target\release\stnu-cli.exe access   # expect: package identity YES, access Allowed
 ```

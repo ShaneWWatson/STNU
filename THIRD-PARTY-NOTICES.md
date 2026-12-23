@@ -33,7 +33,6 @@ licence notices are kept.
 | Unlicense OR MIT                     | 2      |
 | (MIT OR Apache-2.0) AND Unicode-3.0  | 1      |
 
-The full list, with exact versions, is in `Cargo.lock` (and `spike/Cargo.lock`
-for the Phase 0 spike). Before publishing a binary release, generate a notice
+The full list, with exact versions, is in `Cargo.lock`. Before publishing a binary release, generate a notice
 file containing each crate's licence text (for example with `cargo about`) and
 ship it alongside the executables.

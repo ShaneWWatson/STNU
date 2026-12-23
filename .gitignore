@@ -1,5 +1,3 @@
-/spike/target/
-/spike/packaging/out/
 /target/
 *.pfx
 *.cer
@@ -8,3 +6,5 @@
 /.vs/
 /packaging/out/
 /dist/
+dev-env.local.ps1
+docs/superpowers/

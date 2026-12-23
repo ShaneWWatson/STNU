@@ -40,7 +40,7 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
     Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
 }
 
-$RepoRoot = Split-Path -Parent $PSScriptRoot           # D:\STNU
+$RepoRoot = Split-Path -Parent $PSScriptRoot
 $ExeDir   = Join-Path $RepoRoot 'target\release'
 $OutDir   = Join-Path $PSScriptRoot 'out'
 $Msix     = Join-Path $OutDir 'STNU.identity.msix'

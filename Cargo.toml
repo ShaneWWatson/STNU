@@ -35,10 +35,6 @@ name = "stnu-setup"
 path = "src/bin/stnu-setup.rs"
 test = false   # installer/uninstaller; logic lives in the library (installer.rs)
 
-# The Phase 0 spike is a separate, throwaway crate.
-[workspace]
-exclude = ["spike"]
-
 # Versions checked on crates.io on 2026-12-21 (latest stable). All licences
 # below (MIT and/or Apache-2.0) are compatible with STNU's GPL-3.0-only.
 [dependencies]
