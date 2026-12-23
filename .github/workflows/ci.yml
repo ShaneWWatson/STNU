@@ -9,7 +9,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
 
@@ -26,13 +26,10 @@ jobs:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps
 
-      - name: Test and lint spike crate
-        shell: pwsh
-        run: |
-          Push-Location spike
-          try {
-            cargo test
-            cargo clippy --all-targets -- -D warnings -W clippy::pedantic
-          } finally {
-            Pop-Location
-          }
+      - name: Test spike crate
+        working-directory: spike
+        run: cargo test
+
+      - name: Lint spike crate (pedantic)
+        working-directory: spike
+        run: cargo clippy --all-targets -- -D warnings -W clippy::pedantic
