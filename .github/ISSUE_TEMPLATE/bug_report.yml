@@ -1,0 +1,69 @@
+name: Bug report
+description: Report a bug or unexpected behavior in STNU
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy reminder:** Please do **not** paste notification titles, message bodies, or personal VIP keywords into this issue. Share app names, error messages, and redacted logs only.
+
+  - type: input
+    id: stnu-version
+    attributes:
+      label: STNU version
+      placeholder: e.g. 0.3.0
+    validations:
+      required: true
+
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version and build
+      description: Run `winver` or `cmd /c ver` to check.
+      placeholder: e.g. Windows 11 24H2 (26100.xxxx)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: Install method
+      options:
+        - STNU-Setup-<version>.exe
+        - Built from source (register-dev.ps1)
+        - Built from source (unregistered)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (optional)
+      description: Output of `stnu-cli access`, `stnu-cli probe`, or relevant redacted lines from `%LOCALAPPDATA%\STNU\logs`.
+      render: text
+
+  - type: checkboxes
+    id: privacy-check
+    attributes:
+      label: Privacy check
+      options:
+        - label: I confirmed this report contains no notification titles, message bodies, or personal VIP keywords.
+          required: true
